@@ -417,14 +417,100 @@ export function parseResumeTextClient(text) {
     };
 }
 
+function extractPdfStringsFromStream(content) {
+    const out = [];
+    const blocks = content.match(/BT[\s\S]*?ET/g) || [];
+    for (const block of blocks) {
+        const parts = [];
+        const strMatches = block.match(/\((?:\\.|[^\\()])*\)/g);
+        if (strMatches) {
+            for (const s of strMatches) {
+                const decoded = s
+                    .slice(1, -1)
+                    .replace(/\\n/g, '\n')
+                    .replace(/\\r/g, ' ')
+                    .replace(/\\t/g, ' ')
+                    .replace(/\\\(/g, '(')
+                    .replace(/\\\)/g, ')')
+                    .replace(/\\\\/g, '\\');
+                if (decoded.trim())
+                    parts.push(decoded);
+            }
+        }
+        if (parts.length > 0)
+            out.push(parts.join(' ').replace(/\s+/g, ' ').trim());
+    }
+    return out.join('\n').trim();
+}
+
+async function decompressFlateBytes(bytes) {
+    if (typeof DecompressionStream === 'undefined')
+        return '';
+    for (const format of ['deflate', 'deflate-raw']) {
+        try {
+            const ds = new DecompressionStream(format);
+            const stream = new Blob([bytes]).stream().pipeThrough(ds);
+            const ab = await new Response(stream).arrayBuffer();
+            return new TextDecoder('latin1').decode(ab);
+        }
+        catch {
+            // Try next deflate format
+        }
+    }
+    return '';
+}
+
+async function extractPdfTextWithStreams(arrayBuffer) {
+    const bytes = new Uint8Array(arrayBuffer);
+    let binary = '';
+    for (let i = 0; i < bytes.length; i++) {
+        binary += String.fromCharCode(bytes[i]);
+    }
+    const directText = extractPdfStringsFromStream(binary);
+    if (directText)
+        return directText;
+
+    // Decompress FlateDecode PDF streams (used by modern PDF generators like Docs/Word/Canva)
+    const chunks = [];
+    const streamRegex = /stream\r?\n/g;
+    let match;
+    while ((match = streamRegex.exec(binary)) !== null) {
+        const start = match.index + match[0].length;
+        const end = binary.indexOf('endstream', start);
+        if (end === -1)
+            break;
+        let trimmedEnd = end;
+        while (trimmedEnd > start && (bytes[trimmedEnd - 1] === 10 || bytes[trimmedEnd - 1] === 13)) {
+            trimmedEnd--;
+        }
+        if (trimmedEnd <= start)
+            continue;
+        const decompressed = await decompressFlateBytes(bytes.subarray(start, trimmedEnd));
+        if (decompressed && decompressed.includes('BT')) {
+            const text = extractPdfStringsFromStream(decompressed);
+            if (text)
+                chunks.push(text);
+        }
+    }
+    return chunks.join('\n').trim();
+}
+
 async function extractPdfTextInBrowser(arrayBuffer) {
     // 1. Primary: pdfjs-dist text extraction
+    let loadingTask = null;
+    let combined = '';
     try {
         const pdfjsLib = await import('pdfjs-dist');
-        const workerModule = await import('pdfjs-dist/build/pdf.worker.min.mjs?url');
-        pdfjsLib.GlobalWorkerOptions.workerSrc = workerModule.default;
+        if (!pdfjsLib.GlobalWorkerOptions.workerSrc) {
+            const workerModule = await import('pdfjs-dist/build/pdf.worker.min.mjs?url');
+            pdfjsLib.GlobalWorkerOptions.workerSrc = workerModule.default;
+        }
 
-        const loadingTask = pdfjsLib.getDocument({ data: new Uint8Array(arrayBuffer.slice(0)) });
+        loadingTask = pdfjsLib.getDocument({
+            data: new Uint8Array(arrayBuffer.slice(0)),
+            useSystemFonts: true,
+            disableFontFace: true,
+        });
         const pdf = await loadingTask.promise;
         const pageTexts = [];
         for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
@@ -453,31 +539,33 @@ async function extractPdfTextInBrowser(arrayBuffer) {
             }
             pageTexts.push(lines.filter(Boolean).join('\n'));
         }
-        await pdf.destroy();
-        const combined = pageTexts.join('\n').trim();
-        if (combined)
-            return combined;
+        combined = pageTexts.join('\n').trim();
     }
     catch (err) {
         console.warn('Browser PDF.js extraction failed, falling back to stream reader:', err);
     }
-
-    // 2. Fallback: raw PDF BT/ET text stream extraction
-    const bytes = new Uint8Array(arrayBuffer);
-    let binary = '';
-    for (let i = 0; i < bytes.length; i++) {
-        binary += String.fromCharCode(bytes[i]);
-    }
-    const textMatches = [];
-    const streamRegex = /BT[\s\S]*?ET/g;
-    let match;
-    while ((match = streamRegex.exec(binary)) !== null) {
-        const strMatches = match[0].match(/\(([^()]*)\)/g);
-        if (strMatches) {
-            textMatches.push(strMatches.map((s) => s.slice(1, -1)).join(' '));
+    finally {
+        // pdfjs-dist v5 uses loadingTask.destroy() (pdf.destroy does not exist)
+        try {
+            if (loadingTask && typeof loadingTask.destroy === 'function') {
+                await loadingTask.destroy();
+            }
+        }
+        catch {
+            // Never discard extracted text on cleanup failure
         }
     }
-    return textMatches.join('\n').trim();
+    if (combined)
+        return combined;
+
+    // 2. Fallback: raw & FlateDecode-compressed PDF stream extraction
+    try {
+        return await extractPdfTextWithStreams(arrayBuffer);
+    }
+    catch (err) {
+        console.warn('PDF stream fallback failed:', err);
+        return '';
+    }
 }
 
 async function extractDocxTextInBrowser(arrayBuffer) {
