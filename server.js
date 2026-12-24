@@ -5,6 +5,7 @@ import { createServer as createViteServer } from 'vite';
 import { GoogleGenAI } from '@google/genai';
 import dotenv from 'dotenv';
 import * as pdfParseModule from 'pdf-parse';
+import mammoth from 'mammoth';
 import { INITIAL_PORTFOLIO_DATA } from './src/data/initialData.js';
 // Support both ESM and CJS imports for pdf-parse
 const pdfParse = pdfParseModule?.default || pdfParseModule;
@@ -829,10 +830,21 @@ app.post('/api/resume/upload-and-parse', async (req, res) => {
         const filePath = path.join(MEDIA_DIR, uniqueFileName);
         fs.writeFileSync(filePath, buffer);
         const resumeFileUrl = `/media-files/${uniqueFileName}`;
-        // 2. Extract plain text from PDF
+        // 2. Extract plain text from DOCX, PDF, or plain text
         let extractedText = '';
+        const lowerName = (fileName || '').toLowerCase();
+        const isDocx = lowerName.endsWith('.docx') || (mimeType || '').includes('wordprocessingml');
         try {
-            extractedText = await extractTextFromPdf(buffer);
+            if (isDocx) {
+                const docxRes = await mammoth.extractRawText({ buffer });
+                extractedText = (docxRes.value || '').trim();
+            }
+            else if (lowerName.endsWith('.pdf') || (mimeType || '').includes('pdf')) {
+                extractedText = await extractTextFromPdf(buffer);
+            }
+            else {
+                extractedText = buffer.toString('utf-8');
+            }
         }
         catch {
             extractedText = buffer.toString('utf-8');
@@ -840,7 +852,7 @@ app.post('/api/resume/upload-and-parse', async (req, res) => {
         if (!extractedText.trim()) {
             return res.status(422).json({
                 success: false,
-                error: 'Unable to extract text from this PDF. Please ensure the document is not an empty scanned image without OCR.'
+                error: 'Unable to extract text from this file. Please ensure the document is not an empty scanned image without OCR.'
             });
         }
         // 3. Structured extraction using Gemini API

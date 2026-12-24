@@ -451,6 +451,9 @@ export const api = {
                 }
                 return { success: true, lastPublishedAt: result.lastPublishedAt || publishedAt };
             }
+            if (res.status === 404 || !isJson) {
+                return { success: true, lastPublishedAt: publishedAt, localOnly: true };
+            }
             return { success: false, error: result.error || 'Server error saving portfolio' };
         }
         catch (err) {
@@ -461,13 +464,25 @@ export const api = {
     async savePortfolio(data) {
         return this.saveAndPublishPortfolio(data);
     },
-    // Resume Upload & AI Parsing
+    // Resume Upload & Parsing (uses backend API when available, falls back to in-browser parsing on static hosts)
     async uploadAndParseResume(file) {
         return new Promise((resolve) => {
             const reader = new FileReader();
             reader.onload = async () => {
+                const fileBase64 = reader.result;
+                const runBrowserFallback = async () => {
+                    try {
+                        const { parseResumeFileInBrowser } = await import('../utils/clientResumeParser');
+                        return await parseResumeFileInBrowser(file, fileBase64);
+                    }
+                    catch (fallbackErr) {
+                        return {
+                            success: false,
+                            error: fallbackErr?.message || 'Failed to parse resume in browser'
+                        };
+                    }
+                };
                 try {
-                    const fileBase64 = reader.result;
                     const res = await fetch('/api/resume/upload-and-parse', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
@@ -484,25 +499,26 @@ export const api = {
                             extractedData: data.extractedData,
                             resumeVersion: data.resumeVersion
                         });
+                        return;
                     }
-                    else {
-                        resolve({
-                            success: false,
-                            error: data.error || 'Failed to parse resume content'
-                        });
+                    // On static hosts (e.g. Vercel without Express server), /api returns 404 or non-JSON
+                    if (res.status === 404 || !isJson) {
+                        resolve(await runBrowserFallback());
+                        return;
                     }
-                }
-                catch (err) {
                     resolve({
                         success: false,
-                        error: err.message || 'Network error uploading resume'
+                        error: data.error || 'Failed to parse resume content'
                     });
+                }
+                catch {
+                    resolve(await runBrowserFallback());
                 }
             };
             reader.onerror = () => {
                 resolve({
                     success: false,
-                    error: 'Error reading selected PDF file'
+                    error: 'Error reading selected resume file'
                 });
             };
             reader.readAsDataURL(file);
