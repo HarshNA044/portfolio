@@ -1,6 +1,6 @@
 # Developer Portfolio
 
-A modern, responsive developer portfolio built with React, TypeScript, Tailwind CSS, Vite, and Express. Features a dark/light developer studio interface, full blog-style project case studies, live GitHub activity insights, and a built-in content management dashboard.
+A modern, responsive developer portfolio built with React, JavaScript, Tailwind CSS, Vite, and Express. Features a dark/light developer studio interface, full blog-style project case studies, live GitHub activity insights, and a built-in content management dashboard.
 
 ## Features
 
