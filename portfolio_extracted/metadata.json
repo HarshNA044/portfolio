@@ -1,6 +1,0 @@
-{
-  "name": "Dynamic Resume Portfolio",
-  "description": "Modern, professional Computer Science portfolio website with dynamic CMS Admin Dashboard and AI-powered Resume Extraction.",
-  "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
-}

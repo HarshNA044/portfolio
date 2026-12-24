@@ -34,12 +34,7 @@ function getGemini(): GoogleGenAI | null {
   const key = process.env.GEMINI_API_KEY;
   if (!key) return null;
   if (!geminiClient) {
-    geminiClient = new GoogleGenAI({
-      apiKey: key,
-      httpOptions: {
-        headers: { 'User-Agent': 'aistudio-build' }
-      }
-    });
+    geminiClient = new GoogleGenAI({ apiKey: key });
   }
   return geminiClient;
 }
