@@ -1,0 +1,464 @@
+{
+  "profile": {
+    "name": "Harsh",
+    "title": "Software Development Student",
+    "headline": "A motivated and results-driven student with a passion for software development",
+    "bio": "Motivated and results-driven student experienced in front-end development, full-stack web application creation, and prompt engineering, with a proven ability to drive user engagement and revenue.",
+    "shortIntro": "Motivated and results-driven student experienced in front-end development, full-stack web application creation, and prompt engineering, with a proven ability to",
+    "email": "harshna63@gmail.com",
+    "phone": "",
+    "location": "New Delhi, Delhi 110046",
+    "currentEducation": "BSc. Physical Science with Computer Science",
+    "careerInterests": [],
+    "technicalInterests": [],
+    "personalHighlights": [],
+    "avatarUrl": "",
+    "availableForHire": true,
+    "socialLinks": [
+      {
+        "id": "soc-0",
+        "platform": "LinkedIn",
+        "label": "LinkedIn",
+        "url": "linkedin.com/in/harsh044",
+        "iconName": "Globe"
+      },
+      {
+        "id": "soc-1",
+        "platform": "GitHub",
+        "label": "GitHub",
+        "url": "github.com/harshna044",
+        "iconName": "Globe"
+      }
+    ],
+    "about": "Motivated and results-driven student experienced in front-end development, full-stack web application creation, and prompt engineering, with a proven ability to drive user engagement and revenue."
+  },
+  "education": [
+    {
+      "institution": "Atma Ram Sanatan Dharma College, University of Delhi",
+      "degree": "BSc.",
+      "fieldOfStudy": "Physical Science with Computer Science",
+      "startYear": "2023",
+      "endYear": "2027",
+      "grade": "8.33/10 CGPA",
+      "location": "New Delhi",
+      "relevantCoursework": [],
+      "id": "extracted-edu-1789651434627-0",
+      "order": 1
+    }
+  ],
+  "skills": [
+    {
+      "name": "Python",
+      "category": "Programming Languages",
+      "proficiency": null,
+      "id": "extracted-sk-1789651434627-0",
+      "order": 1
+    },
+    {
+      "name": "C++",
+      "category": "Programming Languages",
+      "proficiency": null,
+      "id": "extracted-sk-1789651434627-1",
+      "order": 2
+    },
+    {
+      "name": "HTML/CSS/JavaScript",
+      "category": "Web Development",
+      "proficiency": null,
+      "id": "extracted-sk-1789651434627-2",
+      "order": 3
+    },
+    {
+      "name": "SQL",
+      "category": "Databases",
+      "proficiency": null,
+      "id": "extracted-sk-1789651434627-3",
+      "order": 4
+    },
+    {
+      "name": "VS Code",
+      "category": "Developer Tools",
+      "proficiency": null,
+      "id": "extracted-sk-1789651434627-4",
+      "order": 5
+    },
+    {
+      "name": "GitHub",
+      "category": "Developer Tools",
+      "proficiency": null,
+      "id": "extracted-sk-1789651434627-5",
+      "order": 6
+    },
+    {
+      "name": "Google Colab",
+      "category": "Developer Tools",
+      "proficiency": null,
+      "id": "extracted-sk-1789651434627-6",
+      "order": 7
+    },
+    {
+      "name": "Jupyter",
+      "category": "Developer Tools",
+      "proficiency": null,
+      "id": "extracted-sk-1789651434627-7",
+      "order": 8
+    },
+    {
+      "name": "Blogger",
+      "category": "Other Technologies",
+      "proficiency": null,
+      "id": "extracted-sk-1789651434627-8",
+      "order": 9
+    },
+    {
+      "name": "Google AI Studio",
+      "category": "AI / Machine Learning",
+      "proficiency": null,
+      "id": "extracted-sk-1789651434627-9",
+      "order": 10
+    },
+    {
+      "name": "NumPy",
+      "category": "AI / Machine Learning",
+      "proficiency": null,
+      "id": "extracted-sk-1789651434627-10",
+      "order": 11
+    },
+    {
+      "name": "Pandas",
+      "category": "AI / Machine Learning",
+      "proficiency": null,
+      "id": "extracted-sk-1789651434627-11",
+      "order": 12
+    },
+    {
+      "name": "Matplotlib",
+      "category": "AI / Machine Learning",
+      "proficiency": null,
+      "id": "extracted-sk-1789651434627-12",
+      "order": 13
+    },
+    {
+      "name": "Seaborn",
+      "category": "AI / Machine Learning",
+      "proficiency": null,
+      "id": "extracted-sk-1789651434627-13",
+      "order": 14
+    },
+    {
+      "name": "React 18",
+      "category": "Web Development",
+      "proficiency": null,
+      "id": "extracted-sk-1789651434627-14",
+      "order": 15
+    },
+    {
+      "name": "LangChain",
+      "category": "AI / Machine Learning",
+      "proficiency": null,
+      "id": "extracted-sk-1789651434627-15",
+      "order": 16
+    },
+    {
+      "name": "FastAPI",
+      "category": "Web Development",
+      "proficiency": null,
+      "id": "extracted-sk-1789651434627-16",
+      "order": 17
+    }
+  ],
+  "experience": [
+    {
+      "organization": "Physics Wallah (PW)",
+      "role": "Campus Ambassador",
+      "startDate": "November 2024",
+      "endDate": "Present",
+      "location": null,
+      "employmentType": null,
+      "description": "Engaged prospective students and managed digital marketing strategies.",
+      "responsibilities": [
+        "Educated students on PW course offerings",
+        "Generated over 25 Lakhs+ INR in revenue",
+        "Served as an official Exam Observer",
+        "Provided one-to-one guidance on social media"
+      ],
+      "technologies": [],
+      "id": "extracted-exp-1789651434627-0",
+      "order": 1
+    },
+    {
+      "organization": "Edunet Foundation (AICTE)",
+      "role": "Frontend Web Development Intern",
+      "startDate": "August 2025",
+      "endDate": "September 2025",
+      "location": null,
+      "employmentType": "Internship",
+      "description": "Developed a web-based code editor application.",
+      "responsibilities": [
+        "Completed foundational training in HTML, CSS, and JavaScript",
+        "Designed front-end user experience",
+        "Deployed application to Vercel"
+      ],
+      "technologies": [
+        "HTML",
+        "CSS",
+        "JavaScript"
+      ],
+      "id": "extracted-exp-1789651434627-1",
+      "order": 2
+    }
+  ],
+  "projects": [
+    {
+      "title": "Infinitium Society Website",
+      "category": "Web Development",
+      "shortDescription": "Full-stack digital web portal for event management.",
+      "detailedDescription": "Engineered a responsive web portal to manage fests, itineraries, and student inquiries with integrated QR attendance tracking.",
+      "technologies": [
+        "React 18",
+        "Google AI Studio"
+      ],
+      "thumbnailUrl": "/images/projects/infinitium.jpg",
+      "images": [
+        "/images/projects/infinitium.jpg"
+      ],
+      "githubUrl": "https://github.com/harshna044/infinitium-society",
+      "demoUrl": "https://infinitium-society.vercel.app",
+      "features": [
+        "Responsive design",
+        "QR scanner attendance tracking",
+        "AI-assisted component prototyping"
+      ],
+      "id": "extracted-proj-1789651434627-0",
+      "order": 1
+    },
+    {
+      "title": "The Last-Minute Life Saver",
+      "category": "AI / Machine Learning",
+      "shortDescription": "AI-Powered Productivity Companion.",
+      "detailedDescription": "End-to-end prototype for task planning, prioritization, and scheduling.",
+      "technologies": [
+        "Google AI Studio"
+      ],
+      "thumbnailUrl": "/images/projects/last_minute_saver.jpg",
+      "images": [
+        "/images/projects/last_minute_saver.jpg"
+      ],
+      "githubUrl": "https://github.com/harshna044/last-minute-life-saver",
+      "demoUrl": "https://last-minute-lifesaver.streamlit.app",
+      "features": [
+        "Intelligent task prioritization",
+        "AI-powered scheduling",
+        "Context-aware reminders",
+        "Calendar integration"
+      ],
+      "id": "extracted-proj-1789651434627-1",
+      "order": 2
+    },
+    {
+      "title": "Web Code Editor",
+      "category": "Web Development",
+      "shortDescription": "Interactive, browser-based source code evaluation tool.",
+      "detailedDescription": "Constructed a tabbed dynamic viewport engine for real-time front-end script execution.",
+      "technologies": [
+        "HTML5",
+        "CSS3",
+        "JavaScript"
+      ],
+      "thumbnailUrl": "/images/projects/web_code_editor.jpg",
+      "images": [
+        "/images/projects/web_code_editor.jpg"
+      ],
+      "githubUrl": "https://github.com/harshna044/web-code-editor",
+      "demoUrl": "https://harshna044.github.io/web-code-editor",
+      "features": [
+        "Tabbed dynamic viewport",
+        "Live code execution",
+        "Isolated iframe rendering"
+      ],
+      "id": "extracted-proj-1789651434627-2",
+      "order": 3
+    }
+  ],
+  "certifications": [
+    {
+      "name": "RAG - Retrieval Augmented Generation & Private AI Strategy",
+      "issuingOrganization": "Udemy",
+      "issueDate": "2024",
+      "credentialId": "UC-RAG-2024",
+      "credentialUrl": "https://www.udemy.com/certificate/UC-RAG-2024/",
+      "description": null,
+      "id": "extracted-cert-1789651434627-0",
+      "order": 1
+    },
+    {
+      "name": "Google AI Essentials",
+      "issuingOrganization": "Coursera",
+      "issueDate": "2024",
+      "credentialId": "GAIE-893421",
+      "credentialUrl": "https://www.coursera.org/account/accomplishments/verify/GAIE-893421",
+      "description": null,
+      "id": "extracted-cert-1789651434627-1",
+      "order": 2
+    },
+    {
+      "name": "Google Prompting Essentials",
+      "issuingOrganization": "Coursera",
+      "issueDate": "2024",
+      "credentialId": "GPE-452109",
+      "credentialUrl": "https://www.coursera.org/account/accomplishments/verify/GPE-452109",
+      "description": null,
+      "id": "extracted-cert-1789651434627-2",
+      "order": 3
+    },
+    {
+      "name": "Introduction to Generative AI",
+      "issuingOrganization": "Google Cloud",
+      "issueDate": "2024",
+      "credentialId": "GCP-GENAI-101",
+      "credentialUrl": "https://www.cloudskillsboost.google/public_profiles",
+      "description": null,
+      "id": "extracted-cert-1789651434627-3",
+      "order": 4
+    },
+    {
+      "name": "SQL (Intermediate)",
+      "issuingOrganization": "HackerRank",
+      "issueDate": "2023",
+      "credentialId": "HR-SQL-INT",
+      "credentialUrl": "https://www.hackerrank.com/certificates",
+      "description": null,
+      "id": "extracted-cert-1789651434627-4",
+      "order": 5
+    },
+    {
+      "name": "Introduction to Figma",
+      "issuingOrganization": "Simplilearn",
+      "issueDate": "2023",
+      "credentialId": "SL-FIGMA-23",
+      "credentialUrl": "https://www.simplilearn.com/skillup-certificate",
+      "description": null,
+      "id": "extracted-cert-1789651434627-5",
+      "order": 6
+    }
+  ],
+  "achievements": [],
+  "hackathons": [
+    {
+      "id": "hack-1",
+      "name": "Pitchcraft Hackathon",
+      "projectTitle": "Home-AIth",
+      "organizer": "IEEE GTB4CEC Student Branch",
+      "award": "Finalist",
+      "date": "2025",
+      "location": "",
+      "description": "Digital rental ecosystem designed to improve trust in rental transactions.",
+      "technologies": [],
+      "order": 1
+    }
+  ],
+  "activities": [],
+  "resume": {
+    "pdfUrl": "/media-files/resume_1789049416855_Harsh_resume_25082026.pdf",
+    "lastUpdated": "Sep 2026",
+    "fileSize": "101 KB"
+  },
+  "resumes": [
+    {
+      "id": "res-1789049425711",
+      "fileName": "Harsh_resume_25082026.pdf",
+      "fileSize": 102937,
+      "uploadedAt": "2026-09-10T14:10:25.711Z",
+      "fileUrl": "/media-files/resume_1789049416855_Harsh_resume_25082026.pdf",
+      "isActive": true,
+      "parsedSummary": "Extracted 18 skills, 3 projects, 2 experiences, 1 education entries."
+    }
+  ],
+  "media": [],
+  "contactSubmissions": [],
+  "settings": {
+    "themeMode": "dark",
+    "accentColor": "indigo",
+    "portfolioName": "Harsh",
+    "seoTitle": "Harsh | Portfolio",
+    "seoDescription": "Professional portfolio powered by AI resume parsing",
+    "sectionVisibility": {
+      "hero": true,
+      "about": true,
+      "education": true,
+      "skills": true,
+      "experience": true,
+      "projects": true,
+      "certifications": true,
+      "achievements": true,
+      "hackathons": true,
+      "activities": true,
+      "resume": true,
+      "contact": true
+    },
+    "sectionOrder": [
+      "hero",
+      "about",
+      "education",
+      "skills",
+      "experience",
+      "projects",
+      "certifications",
+      "achievements",
+      "hackathons",
+      "activities",
+      "resume",
+      "contact"
+    ],
+    "lastPublishedAt": "2026-09-18T06:03:25.910Z"
+  },
+  "skillCategories": [
+    {
+      "category": "Programming Languages",
+      "items": [
+        "Python",
+        "C++"
+      ]
+    },
+    {
+      "category": "Web Development",
+      "items": [
+        "HTML/CSS/JavaScript",
+        "React 18",
+        "FastAPI"
+      ]
+    },
+    {
+      "category": "Databases",
+      "items": [
+        "SQL"
+      ]
+    },
+    {
+      "category": "Developer Tools",
+      "items": [
+        "VS Code",
+        "GitHub",
+        "Google Colab",
+        "Jupyter"
+      ]
+    },
+    {
+      "category": "Other Technologies",
+      "items": [
+        "Blogger"
+      ]
+    },
+    {
+      "category": "AI / Machine Learning",
+      "items": [
+        "Google AI Studio",
+        "NumPy",
+        "Pandas",
+        "Matplotlib",
+        "Seaborn",
+        "LangChain"
+      ]
+    }
+  ]
+}

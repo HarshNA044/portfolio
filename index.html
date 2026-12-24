@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en" class="dark scroll-smooth">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Harsh — Software Developer Portfolio</title>
+    <meta name="description" content="Developer portfolio of Harsh — building clean full-stack web applications, developer tools, and applied AI systems." />
+    <meta property="og:title" content="Harsh — Software Developer Portfolio" />
+    <meta property="og:description" content="Projects, case studies, skills, and experience in React, TypeScript, Python, and applied AI." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script>
+      (function () {
+        try {
+          var pref = localStorage.getItem('portfolio_theme_pref') || 'dark';
+          if (pref === 'light') {
+            document.documentElement.classList.remove('dark');
+          } else {
+            document.documentElement.classList.add('dark');
+          }
+        } catch (e) {
+          document.documentElement.classList.add('dark');
+        }
+      })();
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body class="antialiased min-h-screen bg-[#F8F9FC] text-[#101218] dark:bg-[#090A0F] dark:text-[#F4F5F8]">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
