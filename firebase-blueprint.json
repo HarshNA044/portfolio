@@ -1,0 +1,118 @@
+{
+  "entities": {
+    "Portfolio": {
+      "title": "Portfolio",
+      "description": "Public portfolio site content excluding project documents and contact submissions.",
+      "type": "object",
+      "properties": {
+        "profile": { "type": "object", "description": "Developer profile metadata shown in Hero, About, and Footer." },
+        "settings": { "type": "object", "description": "Site branding, SEO metadata, section visibility flags, and publish timestamp." },
+        "education": { "type": "array", "description": "Bounded list of education timeline entries." },
+        "experience": { "type": "array", "description": "Bounded list of experience timeline entries." },
+        "skills": { "type": "array", "description": "Bounded list of skill entries." },
+        "skillCategories": { "type": "array", "description": "Grouped skill categories." },
+        "certifications": { "type": "array", "description": "Bounded list of certifications." },
+        "achievements": { "type": "array", "description": "Bounded list of achievements." },
+        "hackathons": { "type": "array", "description": "Bounded list of hackathons." },
+        "resume": { "type": "object", "description": "Active resume metadata pointer." },
+        "resumes": { "type": "array", "description": "List of uploaded resume version metadata." },
+        "media": { "type": "array", "description": "Uploaded media metadata references." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of the last save." },
+        "updatedBy": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$", "description": "UID of the admin who last updated the portfolio." }
+      },
+      "required": ["profile", "settings", "updatedAt", "updatedBy"]
+    },
+    "Project": {
+      "title": "Project",
+      "description": "Individual portfolio project and blog-style case study.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "slug": { "type": "string", "maxLength": 140 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "tagline": { "type": "string", "maxLength": 300 },
+        "category": { "type": "string", "maxLength": 120 },
+        "shortDescription": { "type": "string", "maxLength": 1000 },
+        "detailedDescription": { "type": "string", "maxLength": 40000 },
+        "thumbnailUrl": { "type": "string", "maxLength": 400000 },
+        "coverAlt": { "type": "string", "maxLength": 300 },
+        "images": { "type": "array" },
+        "screenshots": { "type": "array" },
+        "sections": { "type": "array" },
+        "technologies": { "type": "array" },
+        "features": { "type": "array" },
+        "status": { "type": "string", "maxLength": 60 },
+        "displayDate": { "type": "string", "maxLength": 80 },
+        "startDate": { "type": "string", "maxLength": 80 },
+        "readingTime": { "type": "string", "maxLength": 40 },
+        "role": { "type": "string", "maxLength": 120 },
+        "demoUrl": { "type": "string", "maxLength": 500 },
+        "githubUrl": { "type": "string", "maxLength": 500 },
+        "featured": { "type": "boolean" },
+        "order": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" }
+      },
+      "required": ["id", "title", "updatedAt", "updatedBy"]
+    },
+    "ResumeFile": {
+      "title": "ResumeFile",
+      "description": "Uploaded resume PDF binary stored as a compact base64 data URL (< 800KB) for cross-device downloads.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fileName": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "mimeType": { "type": "string", "maxLength": 120 },
+        "fileSize": { "type": "number" },
+        "dataUrl": { "type": "string", "minLength": 10, "maxLength": 850000 },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" }
+      },
+      "required": ["id", "fileName", "dataUrl", "updatedAt", "updatedBy"]
+    },
+    "ContactMessage": {
+      "title": "ContactMessage",
+      "description": "Private visitor inquiry submitted through the portfolio contact form.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "email": { "type": "string", "minLength": 3, "maxLength": 180 },
+        "message": { "type": "string", "minLength": 1, "maxLength": 4000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "email", "message", "createdAt"]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Trusted admin allowlist document keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "maxLength": 180 },
+        "role": { "type": "string", "enum": ["admin"] }
+      },
+      "required": ["email", "role"]
+    }
+  },
+  "firestore": {
+    "/site/portfolio": {
+      "schema": { "$ref": "#/entities/Portfolio" },
+      "description": "Publicly readable portfolio document edited exclusively by verified admins."
+    },
+    "/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/Project" },
+      "description": "Publicly readable project case studies managed exclusively by verified admins."
+    },
+    "/resume_files/{fileId}": {
+      "schema": { "$ref": "#/entities/ResumeFile" },
+      "description": "Downloadable resume files stored for cross-device availability."
+    },
+    "/contact_messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ContactMessage" },
+      "description": "PII-isolated visitor messages: public create, admin-only read and delete."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Admin role allowlist documents; read by self only, never writable from client SDK."
+    }
+  }
+}

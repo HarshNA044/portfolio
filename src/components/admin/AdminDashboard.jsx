@@ -1,5 +1,7 @@
 import React, { useCallback, useRef, useState } from 'react';
 import { LayoutDashboard, User, FolderGit2, Cpu, Briefcase, FileText, Settings, Save, ExternalLink, LogOut, Sun, Moon, Menu, X, } from 'lucide-react';
+import { signOut } from 'firebase/auth';
+import { auth } from '../../firebase';
 import { api } from '../../services/api';
 import { AdminOverviewTab } from './studio/AdminOverviewTab';
 import { AdminProfileTab } from './studio/AdminProfileTab';
@@ -23,10 +25,12 @@ export const AdminDashboard = ({ initialData, onExit, onSaveSuccess, isDark = tr
     const [activeTab, setActiveTab] = useState('overview');
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
     const [saveStatus, setSaveStatus] = useState('idle');
+    const [saveError, setSaveError] = useState(null);
     const [lastSavedAt, setLastSavedAt] = useState(initialData.settings?.lastPublishedAt);
     const dataRef = useRef(initialData);
     const persistNow = useCallback(async (payload) => {
         setSaveStatus('saving');
+        setSaveError(null);
         try {
             const res = await api.savePortfolio(payload);
             if (res.success) {
@@ -46,10 +50,12 @@ export const AdminDashboard = ({ initialData, onExit, onSaveSuccess, isDark = tr
             }
             else {
                 setSaveStatus('error');
+                setSaveError(res.error || 'Could not save changes to Firebase.');
             }
         }
-        catch {
+        catch (err) {
             setSaveStatus('error');
+            setSaveError(err?.message || 'Could not save changes to Firebase.');
         }
     }, [onSaveSuccess]);
     const handleUpdate = useCallback((updater) => {
@@ -68,7 +74,11 @@ export const AdminDashboard = ({ initialData, onExit, onSaveSuccess, isDark = tr
     const handleManualSave = () => {
         persistNow(dataRef.current);
     };
-    const handleLogout = () => {
+    const handleLogout = async () => {
+        try {
+            await signOut(auth);
+        }
+        catch { }
         api.logout();
         onExit();
     };
@@ -191,6 +201,9 @@ export const AdminDashboard = ({ initialData, onExit, onSaveSuccess, isDark = tr
 
         {/* Active Tab Workspace */}
         <main className="flex-1 px-4 sm:px-6 lg:px-8 py-6 sm:py-8 max-w-6xl w-full mx-auto">
+          {saveError && (<div className="mb-5 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-[13px] text-red-600 dark:text-red-400">
+              {saveError}
+            </div>)}
           {activeTab === 'overview' && (<AdminOverviewTab data={data} onNavigate={selectTab} onExit={onExit}/>)}
           {activeTab === 'profile' && (<AdminProfileTab data={data} onChange={handleUpdate}/>)}
           {activeTab === 'projects' && (<AdminProjectsTab data={data} onChange={handleUpdate}/>)}

@@ -436,42 +436,64 @@ function parseReadmeContent(rawMarkdown) {
 // -------------------------------------------------------------
 // Fetch single repo details and README
 app.post('/api/github/fetch-repo', async (req, res) => {
-    const { url } = req.body;
+    const { url } = req.body || {};
     if (!url) {
         return res.status(400).json({ success: false, error: 'GitHub repository URL is required' });
     }
     try {
-        const match = url.trim().match(/(?:github\.com\/|^)([a-zA-Z0-9_.-]+)\/([a-zA-Z0-9_.-]+)/);
-        if (!match) {
-            return res.status(400).json({ success: false, error: 'Invalid GitHub repository URL format' });
+        const cleaned = String(url)
+            .trim()
+            .replace(/^https?:\/\/(www\.)?github\.com\//i, '')
+            .replace(/^github\.com\//i, '')
+            .split(/[?#]/)[0]
+            .replace(/\/+$/, '');
+        const parts = cleaned.split('/').filter(Boolean);
+        if (parts.length < 2) {
+            return res.status(400).json({ success: false, error: 'Invalid GitHub repository URL format. Use https://github.com/owner/repo or owner/repo.' });
         }
-        const owner = match[1];
-        const repo = match[2].replace(/\.git$/, '');
+        const owner = parts[0];
+        const repo = parts[1].replace(/\.git$/i, '');
         // Fetch repo metadata
-        const ghRes = await fetch(`https://api.github.com/repos/${owner}/${repo}`, {
-            headers: { 'User-Agent': 'AIStudio-Portfolio-App' }
+        const ghRes = await fetch(`https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`, {
+            headers: { 'User-Agent': 'Portfolio-App' }
         });
         if (!ghRes.ok) {
             return res.status(ghRes.status).json({
                 success: false,
-                error: `GitHub repository not found or rate-limited (${ghRes.statusText})`
+                error: ghRes.status === 404
+                    ? `Repository "${owner}/${repo}" was not found or is private.`
+                    : `GitHub API error (${ghRes.status}): ${ghRes.statusText || 'Rate limit exceeded'}`
             });
         }
         const ghData = await ghRes.json();
-        // Fetch README content
+        // Fetch README content via GitHub API first, then raw branch fallback
         let readmeText = '';
-        const branches = [ghData.default_branch || 'main', 'main', 'master'];
-        for (const b of branches) {
-            try {
-                const rawRes = await fetch(`https://raw.githubusercontent.com/${owner}/${repo}/${b}/README.md`, {
-                    headers: { 'User-Agent': 'AIStudio-Portfolio-App' }
-                });
-                if (rawRes.ok) {
-                    readmeText = await rawRes.text();
-                    break;
+        try {
+            const readmeRes = await fetch(`https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/readme`, {
+                headers: {
+                    'User-Agent': 'Portfolio-App',
+                    Accept: 'application/vnd.github.raw+json'
                 }
+            });
+            if (readmeRes.ok) {
+                readmeText = await readmeRes.text();
             }
-            catch { }
+        }
+        catch { }
+        if (!readmeText) {
+            const branches = [ghData.default_branch || 'main', 'main', 'master'];
+            for (const b of branches) {
+                try {
+                    const rawRes = await fetch(`https://raw.githubusercontent.com/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/${b}/README.md`, {
+                        headers: { 'User-Agent': 'Portfolio-App' }
+                    });
+                    if (rawRes.ok) {
+                        readmeText = await rawRes.text();
+                        break;
+                    }
+                }
+                catch { }
+            }
         }
         const { summary, features } = parseReadmeContent(readmeText);
         // Format technologies
@@ -481,27 +503,44 @@ app.post('/api/github/fetch-repo', async (req, res) => {
         if (Array.isArray(ghData.topics)) {
             ghData.topics.forEach((t) => techSet.add(t));
         }
-        // Format nicely capitalized title
-        const formattedTitle = ghData.name
-            .replace(/[-_]/g, ' ')
+        const formattedTitle = String(ghData.name || repo)
+            .replace(/[-_]+/g, ' ')
             .replace(/\b\w/g, (c) => c.toUpperCase());
+        const shortDesc = ghData.description || summary || 'Open-source software application built on GitHub.';
+        const rawHomepage = String(ghData.homepage || '').trim();
+        const normalizedDemo = rawHomepage && !/^https?:\/\//i.test(rawHomepage) && rawHomepage.includes('.')
+            ? `https://${rawHomepage}`
+            : rawHomepage;
+        const sections = [
+            {
+                id: 'overview',
+                title: 'Overview',
+                blocks: [{ type: 'paragraph', text: summary || shortDesc }]
+            },
+            ...(features.length > 0 ? [{
+                id: 'key-features',
+                title: 'Key Features',
+                blocks: [{ type: 'list', items: features }]
+            }] : [])
+        ];
         const projectItem = {
-            id: `gh-proj-${Date.now()}`,
+            id: `proj-gh-${ghData.id || Date.now()}`,
+            slug: String(ghData.name || repo).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, ''),
             title: formattedTitle,
+            tagline: ghData.description || '',
             category: ghData.language ? `${ghData.language} Development` : 'Software Engineering',
-            shortDescription: ghData.description || summary || 'Open-source software application built on GitHub.',
-            detailedDescription: readmeText || ghData.description || summary || '',
+            shortDescription: shortDesc,
+            detailedDescription: readmeText.slice(0, 35000) || shortDesc,
             thumbnailUrl: '',
             images: [],
-            technologies: Array.from(techSet).slice(0, 8),
-            githubUrl: ghData.html_url,
-            demoUrl: ghData.homepage || '',
-            features: features.length > 0 ? features : [
-                'Full open-source implementation',
-                'Repository with structured codebase and tests'
-            ],
+            screenshots: [],
+            sections,
+            technologies: Array.from(techSet).slice(0, 10),
+            githubUrl: ghData.html_url || `https://github.com/${owner}/${repo}`,
+            demoUrl: normalizedDemo,
+            features,
             status: 'Completed',
-            featured: true,
+            featured: false,
             order: 1
         };
         res.json({
@@ -518,18 +557,19 @@ app.post('/api/github/fetch-repo', async (req, res) => {
 });
 // Fetch user public repositories for multi-select
 app.post('/api/github/user-repos', async (req, res) => {
-    const { username } = req.body;
+    const { username } = req.body || {};
     if (!username) {
         return res.status(400).json({ success: false, error: 'GitHub username is required' });
     }
     try {
-        const cleanUser = username
+        const cleanUser = String(username)
             .trim()
-            .replace(/^https?:\/\/github\.com\//, '')
+            .replace(/^https?:\/\/(www\.)?github\.com\//i, '')
+            .replace(/^@/, '')
             .replace(/\/$/, '')
-            .split('/')[0];
-        const ghRes = await fetch(`https://api.github.com/users/${cleanUser}/repos?sort=updated&per_page=40`, {
-            headers: { 'User-Agent': 'AIStudio-Portfolio-App' }
+            .split(/[/?#]/)[0];
+        const ghRes = await fetch(`https://api.github.com/users/${encodeURIComponent(cleanUser)}/repos?sort=updated&per_page=40`, {
+            headers: { 'User-Agent': 'Portfolio-App' }
         });
         if (!ghRes.ok) {
             return res.status(ghRes.status).json({
@@ -538,19 +578,22 @@ app.post('/api/github/user-repos', async (req, res) => {
             });
         }
         const repos = await ghRes.json();
-        const formatted = (Array.isArray(repos) ? repos : []).map(r => ({
-            id: r.id,
-            name: r.name,
-            fullName: r.full_name,
-            description: r.description || '',
-            language: r.language || '',
-            topics: r.topics || [],
-            stars: r.stargazers_count || 0,
-            forks: r.forks_count || 0,
-            htmlUrl: r.html_url,
-            homepage: r.homepage || '',
-            defaultBranch: r.default_branch || 'main'
-        }));
+        const formatted = (Array.isArray(repos) ? repos : []).map(r => {
+            const hp = String(r.homepage || '').trim();
+            return {
+                id: r.id,
+                name: r.name,
+                fullName: r.full_name,
+                description: r.description || '',
+                language: r.language || '',
+                topics: r.topics || [],
+                stars: r.stargazers_count || 0,
+                forks: r.forks_count || 0,
+                htmlUrl: r.html_url,
+                homepage: hp && !/^https?:\/\//i.test(hp) && hp.includes('.') ? `https://${hp}` : hp,
+                defaultBranch: r.default_branch || 'main'
+            };
+        });
         res.json({ success: true, repos: formatted });
     }
     catch (err) {

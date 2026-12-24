@@ -1,0 +1,240 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Shared hardened helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'harshna63@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isValidOptionalBool(data, field) {
+      return !(field in data) || data[field] is bool;
+    }
+
+    function isValidOptionalNumber(data, field) {
+      return !(field in data) || data[field] is number;
+    }
+
+    function isValidOptionalList(data, field, maxSize) {
+      return !(field in data) || (data[field] is list && data[field].size() <= maxSize);
+    }
+
+    function isValidOptionalMap(data, field) {
+      return !(field in data) || data[field] is map;
+    }
+
+    function isValidStringList(data, field, maxSize) {
+      return !(field in data) || (
+        data[field] is list &&
+        data[field].size() <= maxSize &&
+        (data[field].size() == 0 || data[field][0] is string)
+      );
+    }
+
+    function isValidPortfolioDoc(data) {
+      return data.keys().hasAll(['profile', 'settings', 'updatedAt', 'updatedBy'])
+        && data.keys().hasOnly([
+          'profile', 'settings', 'education', 'experience', 'skills',
+          'skillCategories', 'certifications', 'achievements', 'hackathons',
+          'resume', 'resumes', 'media', 'updatedAt', 'updatedBy'
+        ])
+        && data.profile is map
+        && data.settings is map
+        && data.updatedAt == request.time
+        && data.updatedBy is string
+        && data.updatedBy.size() <= 128
+        && data.updatedBy == request.auth.uid
+        && isValidOptionalList(data, 'education', 50)
+        && isValidOptionalList(data, 'experience', 50)
+        && isValidOptionalList(data, 'skills', 200)
+        && isValidOptionalList(data, 'skillCategories', 40)
+        && isValidOptionalList(data, 'certifications', 100)
+        && isValidOptionalList(data, 'achievements', 100)
+        && isValidOptionalList(data, 'hackathons', 100)
+        && isValidOptionalMap(data, 'resume')
+        && isValidOptionalList(data, 'resumes', 40)
+        && isValidOptionalList(data, 'media', 150);
+    }
+
+    function isValidProject(data, projectId) {
+      return data.keys().hasAll(['id', 'title', 'updatedAt', 'updatedBy'])
+        && data.keys().hasOnly([
+          'id', 'slug', 'title', 'tagline', 'category', 'shortDescription',
+          'detailedDescription', 'thumbnailUrl', 'coverAlt', 'images',
+          'screenshots', 'sections', 'technologies', 'features', 'status',
+          'displayDate', 'startDate', 'readingTime', 'role', 'demoUrl',
+          'githubUrl', 'featured', 'order', 'updatedAt', 'updatedBy'
+        ])
+        && data.id is string
+        && isValidId(data.id)
+        && data.id == projectId
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 160
+        && data.updatedAt == request.time
+        && data.updatedBy is string
+        && data.updatedBy.size() <= 128
+        && data.updatedBy == request.auth.uid
+        && isValidOptionalString(data, 'slug', 140)
+        && isValidOptionalString(data, 'tagline', 300)
+        && isValidOptionalString(data, 'category', 120)
+        && isValidOptionalString(data, 'shortDescription', 1000)
+        && isValidOptionalString(data, 'detailedDescription', 40000)
+        && isValidOptionalString(data, 'thumbnailUrl', 400000)
+        && isValidOptionalString(data, 'coverAlt', 300)
+        && isValidOptionalList(data, 'images', 20)
+        && isValidOptionalList(data, 'screenshots', 20)
+        && isValidOptionalList(data, 'sections', 30)
+        && isValidStringList(data, 'technologies', 40)
+        && isValidStringList(data, 'features', 40)
+        && isValidOptionalString(data, 'status', 60)
+        && isValidOptionalString(data, 'displayDate', 80)
+        && isValidOptionalString(data, 'startDate', 80)
+        && isValidOptionalString(data, 'readingTime', 40)
+        && isValidOptionalString(data, 'role', 120)
+        && isValidOptionalString(data, 'demoUrl', 500)
+        && isValidOptionalString(data, 'githubUrl', 500)
+        && isValidOptionalBool(data, 'featured')
+        && isValidOptionalNumber(data, 'order');
+    }
+
+    function isValidResumeFile(data, fileId) {
+      return data.keys().hasAll(['id', 'fileName', 'dataUrl', 'updatedAt', 'updatedBy'])
+        && data.keys().hasOnly([
+          'id', 'fileName', 'mimeType', 'fileSize', 'dataUrl', 'updatedAt', 'updatedBy'
+        ])
+        && data.id is string
+        && isValidId(data.id)
+        && data.id == fileId
+        && data.fileName is string
+        && data.fileName.size() >= 1
+        && data.fileName.size() <= 200
+        && data.dataUrl is string
+        && data.dataUrl.size() >= 10
+        && data.dataUrl.size() <= 850000
+        && data.updatedAt == request.time
+        && data.updatedBy is string
+        && data.updatedBy.size() <= 128
+        && data.updatedBy == request.auth.uid
+        && isValidOptionalString(data, 'mimeType', 120)
+        && isValidOptionalNumber(data, 'fileSize');
+    }
+
+    function isValidContactMessage(data) {
+      return data.keys().hasAll(['name', 'email', 'message', 'createdAt'])
+        && data.keys().hasOnly(['name', 'email', 'message', 'createdAt'])
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 120
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 180
+        && data.email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$')
+        && data.message is string
+        && data.message.size() >= 1
+        && data.message.size() <= 4000
+        && data.createdAt == request.time;
+    }
+
+    // Connection health probe document
+    match /test/connection {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
+    // Admin allowlist (read self only; never writable from client SDK)
+    match /admins/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && request.auth.uid == uid;
+      allow list, create, update, delete: if false;
+    }
+
+    // Public portfolio site document
+    match /site/portfolio {
+      allow get: if true;
+      allow list: if false;
+      allow create: if isAdmin() && isValidPortfolioDoc(incoming());
+      allow update: if isAdmin()
+        && isValidPortfolioDoc(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'profile', 'settings', 'education', 'experience', 'skills',
+          'skillCategories', 'certifications', 'achievements', 'hackathons',
+          'resume', 'resumes', 'media', 'updatedAt', 'updatedBy'
+        ]);
+      allow delete: if false;
+    }
+
+    // Public portfolio projects collection
+    match /projects/{projectId} {
+      allow get: if isValidId(projectId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(projectId) && isValidProject(incoming(), projectId);
+      allow update: if isAdmin()
+        && isValidId(projectId)
+        && isValidProject(incoming(), projectId)
+        && incoming().id == existing().id
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'slug', 'title', 'tagline', 'category', 'shortDescription',
+          'detailedDescription', 'thumbnailUrl', 'coverAlt', 'images',
+          'screenshots', 'sections', 'technologies', 'features', 'status',
+          'displayDate', 'startDate', 'readingTime', 'role', 'demoUrl',
+          'githubUrl', 'featured', 'order', 'updatedAt', 'updatedBy'
+        ]);
+      allow delete: if isAdmin() && isValidId(projectId);
+    }
+
+    // Downloadable resume binaries (< 800KB base64) for cross-device availability
+    match /resume_files/{fileId} {
+      allow get: if isValidId(fileId);
+      allow list: if false;
+      allow create: if isAdmin() && isValidId(fileId) && isValidResumeFile(incoming(), fileId);
+      allow update: if isAdmin()
+        && isValidId(fileId)
+        && isValidResumeFile(incoming(), fileId)
+        && incoming().id == existing().id
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'fileName', 'mimeType', 'fileSize', 'dataUrl', 'updatedAt', 'updatedBy'
+        ]);
+      allow delete: if isAdmin() && isValidId(fileId);
+    }
+
+    // PII-isolated visitor contact messages
+    match /contact_messages/{messageId} {
+      allow get: if isAdmin() && isValidId(messageId);
+      allow list: if isAdmin();
+      allow create: if isValidId(messageId) && isValidContactMessage(incoming());
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(messageId);
+    }
+  }
+}

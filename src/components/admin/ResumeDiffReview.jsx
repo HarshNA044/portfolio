@@ -341,14 +341,30 @@ export const ResumeDiffReview = ({ currentData, extractedData, newResumeMeta, on
             const finalImages = preserveProjectImages && matchingPrev?.images && matchingPrev.images.length > 0
                 ? matchingPrev.images
                 : (p.images || []);
+            const safeSlug = p.slug || matchingPrev?.slug || (p.title || 'project').toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+            const mergedSections = Array.isArray(matchingPrev?.sections) && matchingPrev.sections.length > 0
+                ? matchingPrev.sections
+                : (Array.isArray(p.sections) && p.sections.length > 0
+                    ? p.sections
+                    : [
+                        { id: 'overview', title: 'Overview', blocks: [{ type: 'paragraph', text: p.shortDescription || p.detailedDescription || p.title || '' }] },
+                        ...(Array.isArray(p.features) && p.features.length > 0
+                            ? [{ id: 'key-features', title: 'Key Features', blocks: [{ type: 'list', items: p.features }] }]
+                            : [])
+                    ]);
             return {
                 ...p,
                 id: matchingPrev?.id || p.id || `proj-new-${Date.now()}-${idx}`,
+                slug: safeSlug,
                 thumbnailUrl: finalThumb,
                 images: finalImages,
-                githubUrl: p.githubUrl || matchingPrev?.githubUrl,
-                demoUrl: p.demoUrl || matchingPrev?.demoUrl,
-                featured: matchingPrev?.featured ?? (idx < 4),
+                sections: mergedSections,
+                githubUrl: p.githubUrl || matchingPrev?.githubUrl || '',
+                demoUrl: p.demoUrl || matchingPrev?.demoUrl || '',
+                displayDate: p.displayDate || matchingPrev?.displayDate || new Date().toLocaleDateString('en-US', { month: 'long', year: 'numeric' }),
+                readingTime: p.readingTime || matchingPrev?.readingTime || '3 min read',
+                role: p.role || matchingPrev?.role || 'Creator',
+                featured: matchingPrev?.featured ?? (idx < 3),
                 order: idx + 1
             };
         });

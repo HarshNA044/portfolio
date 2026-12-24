@@ -1,6 +1,212 @@
 import { INITIAL_PORTFOLIO_DATA } from '../data/initialData';
+import { auth } from '../firebase';
+import { loadPortfolioFromFirestore, savePortfolioToFirestore, submitContactMessageToFirestore } from './firebaseStore';
 const LOCAL_STORAGE_KEY = 'portfolio_cms_data_cache';
 const AUTH_TOKEN_KEY = 'portfolio_admin_token';
+
+function parseReadmeSections(readmeText) {
+    if (!readmeText)
+        return { summary: '', features: [], sections: [] };
+    const clean = readmeText
+        .replace(/!\[.*?\]\(.*?\)/g, '')
+        .replace(/\[!\[.*?\]\(.*?\)\]\(.*?\)/g, '')
+        .replace(/<img[^>]*>/gi, '')
+        .replace(/<[^>]+>/g, ' ');
+    const lines = clean.split('\n');
+    const summaryParts = [];
+    const features = [];
+    let inFeatures = false;
+    let inCode = false;
+    for (const rawLine of lines) {
+        const line = rawLine.trim();
+        if (line.startsWith('```')) {
+            inCode = !inCode;
+            continue;
+        }
+        if (inCode)
+            continue;
+        if (/^#{1,3}\s+/.test(line)) {
+            const heading = line.replace(/^#{1,3}\s+/, '').toLowerCase();
+            inFeatures = /feature|highlight|capabilit|key/.test(heading);
+            continue;
+        }
+        if (!line || /^[-=*_]{3,}$/.test(line))
+            continue;
+        if (inFeatures && /^[-*•]\s+/.test(line)) {
+            const item = line.replace(/^[-*•]\s+/, '').replace(/\*\*/g, '').replace(/`/g, '').trim();
+            if (item && features.length < 10)
+                features.push(item);
+            continue;
+        }
+        if (summaryParts.length < 3 && !/^[-*•]\s+/.test(line) && !line.startsWith('|')) {
+            const text = line.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/\*\*/g, '').replace(/`/g, '').trim();
+            if (text.length > 20)
+                summaryParts.push(text);
+        }
+    }
+    const summary = summaryParts.join(' ').slice(0, 500).trim();
+    const sections = [];
+    if (summary) {
+        sections.push({
+            id: 'overview',
+            title: 'Overview',
+            blocks: [{ type: 'paragraph', text: summary }],
+        });
+    }
+    if (features.length > 0) {
+        sections.push({
+            id: 'key-features',
+            title: 'Key Features',
+            blocks: [{ type: 'list', items: features }],
+        });
+    }
+    return { summary, features, sections };
+}
+
+function normalizeUrl(raw) {
+    const val = String(raw || '').trim();
+    if (!val)
+        return '';
+    if (/^https?:\/\//i.test(val))
+        return val;
+    if (/^www\./i.test(val) || val.includes('.'))
+        return `https://${val}`;
+    return val;
+}
+
+function parseGitHubRepoTarget(input) {
+    const cleaned = String(input || '')
+        .trim()
+        .replace(/^https?:\/\/(www\.)?github\.com\//i, '')
+        .replace(/^github\.com\//i, '')
+        .split(/[?#]/)[0]
+        .replace(/\/+$/, '');
+    const parts = cleaned.split('/').filter(Boolean);
+    if (parts.length < 2)
+        return null;
+    const owner = parts[0];
+    const repo = parts[1].replace(/\.git$/i, '');
+    if (!owner || !repo)
+        return null;
+    return { owner, repo };
+}
+
+async function fetchGitHubRepoDirect(url) {
+    const target = parseGitHubRepoTarget(url);
+    if (!target) {
+        return { success: false, error: 'Invalid GitHub repository URL. Use https://github.com/owner/repo or owner/repo.' };
+    }
+    const { owner, repo } = target;
+    const ghRes = await fetch(`https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`);
+    if (!ghRes.ok) {
+        return {
+            success: false,
+            error: ghRes.status === 404
+                ? `Repository "${owner}/${repo}" was not found or is private.`
+                : `GitHub API error (${ghRes.status}): ${ghRes.statusText || 'Rate limit exceeded'}`
+        };
+    }
+    const ghData = await ghRes.json();
+    let readmeText = '';
+    try {
+        const readmeRes = await fetch(`https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/readme`, {
+            headers: { Accept: 'application/vnd.github.raw+json' }
+        });
+        if (readmeRes.ok) {
+            readmeText = await readmeRes.text();
+        }
+    }
+    catch {
+        // Fallback if README endpoint unavailable
+    }
+    if (!readmeText) {
+        const branches = [ghData.default_branch || 'main', 'main', 'master'];
+        for (const b of branches) {
+            try {
+                const rawRes = await fetch(`https://raw.githubusercontent.com/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/${b}/README.md`);
+                if (rawRes.ok) {
+                    readmeText = await rawRes.text();
+                    break;
+                }
+            }
+            catch { }
+        }
+    }
+    const { summary, features, sections } = parseReadmeSections(readmeText);
+    const techSet = new Set();
+    if (ghData.language)
+        techSet.add(ghData.language);
+    if (Array.isArray(ghData.topics)) {
+        ghData.topics.forEach((t) => techSet.add(t));
+    }
+    const formattedTitle = String(ghData.name || repo)
+        .replace(/[-_]+/g, ' ')
+        .replace(/\b\w/g, (c) => c.toUpperCase());
+    const description = ghData.description || summary || `Open-source project by ${owner}.`;
+    const finalSections = sections.length > 0
+        ? sections
+        : [{ id: 'overview', title: 'Overview', blocks: [{ type: 'paragraph', text: description }] }];
+    return {
+        success: true,
+        project: {
+            id: `proj-gh-${ghData.id || Date.now()}`,
+            title: formattedTitle,
+            slug: String(ghData.name || repo).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, ''),
+            tagline: ghData.description || '',
+            category: ghData.language ? `${ghData.language} Development` : 'Open Source',
+            shortDescription: description,
+            detailedDescription: readmeText.slice(0, 35000) || description,
+            thumbnailUrl: '',
+            images: [],
+            screenshots: [],
+            sections: finalSections,
+            technologies: Array.from(techSet).slice(0, 10),
+            githubUrl: ghData.html_url || `https://github.com/${owner}/${repo}`,
+            demoUrl: normalizeUrl(ghData.homepage),
+            features,
+            status: 'Completed',
+            featured: false,
+            order: 1
+        },
+        readme: readmeText,
+        raw: ghData
+    };
+}
+
+async function fetchGitHubUserReposDirect(username) {
+    const cleanUser = String(username || '')
+        .trim()
+        .replace(/^https?:\/\/(www\.)?github\.com\//i, '')
+        .replace(/^@/, '')
+        .split(/[/?#]/)[0];
+    if (!cleanUser) {
+        return { success: false, error: 'Please enter a valid GitHub username.' };
+    }
+    const ghRes = await fetch(`https://api.github.com/users/${encodeURIComponent(cleanUser)}/repos?sort=updated&per_page=40`);
+    if (!ghRes.ok) {
+        return {
+            success: false,
+            error: ghRes.status === 404
+                ? `GitHub user "${cleanUser}" not found.`
+                : `Could not fetch repositories (${ghRes.status}).`
+        };
+    }
+    const repos = await ghRes.json();
+    const formatted = (Array.isArray(repos) ? repos : []).map((r) => ({
+        id: r.id,
+        name: r.name,
+        fullName: r.full_name,
+        description: r.description || '',
+        language: r.language || '',
+        topics: Array.isArray(r.topics) ? r.topics : [],
+        stars: r.stargazers_count || 0,
+        forks: r.forks_count || 0,
+        htmlUrl: r.html_url,
+        homepage: normalizeUrl(r.homepage),
+        defaultBranch: r.default_branch || 'main'
+    }));
+    return { success: true, repos: formatted };
+}
 
 async function parseJsonResponse(res) {
     const text = await res.text();
@@ -375,8 +581,21 @@ export const api = {
         base.skills = mergedSkills;
         return this.stripDefaultSeededStats(this.normalizeSkills(base));
     },
-    // Portfolio Data with two-way resilience against ephemeral container resets
+    // Portfolio Data backed by Firebase Firestore (cross-device source of truth)
     async getPortfolio() {
+        // 1. Primary: Load live data from Firebase Firestore (works on every device and host)
+        try {
+            const firestoreData = await loadPortfolioFromFirestore();
+            if (firestoreData && (this.hasMeaningfulData(firestoreData) || (firestoreData.projects && firestoreData.projects.length > 0))) {
+                const hydrated = this.stripDefaultSeededStats(this.normalizeSkills(this.hydrateMissingSections(firestoreData, INITIAL_PORTFOLIO_DATA)));
+                localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(hydrated));
+                return hydrated;
+            }
+        }
+        catch (err) {
+            console.warn('Could not load portfolio from Firestore, falling back:', err);
+        }
+        // 2. Secondary: Backend Express API (when running server.js locally)
         let serverData = null;
         try {
             const res = await fetch('/api/portfolio');
@@ -391,34 +610,19 @@ export const api = {
             console.warn('Could not reach backend /api/portfolio, using client cache:', err);
         }
         const cachedData = this.getCachedPortfolio();
-        // 1. If both server and client cache exist, merge intelligently
         if (serverData && cachedData) {
             const merged = this.mergePortfolios(serverData, cachedData);
             localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(merged));
-            const serverTime = serverData.settings?.lastPublishedAt ? new Date(serverData.settings.lastPublishedAt).getTime() : 0;
-            const cacheTime = cachedData.settings?.lastPublishedAt ? new Date(cachedData.settings.lastPublishedAt).getTime() : 0;
-            // If client cache was newer, had extra skills, or server was missing core sections, sync back to server
-            if (!this.hasMeaningfulData(serverData) || cacheTime > serverTime || (cachedData.skills?.length || 0) > (serverData.skills?.length || 0)) {
-                this.saveAndPublishPortfolio(merged).catch(() => { });
-            }
             return merged;
         }
-        // 2. If server has meaningful data, hydrate/normalize, update local cache and return it
         if (serverData && this.hasMeaningfulData(serverData)) {
             const hydrated = this.hydrateMissingSections(serverData, INITIAL_PORTFOLIO_DATA);
             localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(hydrated));
             return hydrated;
         }
-        // 3. If server has empty/partial data but client has valid portfolio data,
-        // protect client data and merge any server skills onto it
         if (cachedData && this.hasMeaningfulData(cachedData)) {
-            const protectedData = serverData
-                ? this.mergePortfolios(serverData, cachedData)
-                : this.hydrateMissingSections(cachedData, INITIAL_PORTFOLIO_DATA);
-            this.saveAndPublishPortfolio(protectedData).catch((syncErr) => console.warn('Background sync of cached portfolio failed:', syncErr));
-            return protectedData;
+            return this.hydrateMissingSections(cachedData, INITIAL_PORTFOLIO_DATA);
         }
-        // 4. If server only returned partial data (e.g. only skills), hydrate missing sections from INITIAL_PORTFOLIO_DATA
         if (serverData) {
             const hydrated = this.hydrateMissingSections(serverData, INITIAL_PORTFOLIO_DATA);
             localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(hydrated));
@@ -427,17 +631,31 @@ export const api = {
         return this.stripDefaultSeededStats(this.normalizeSkills(INITIAL_PORTFOLIO_DATA));
     },
     async saveAndPublishPortfolio(data) {
+        const normalized = this.normalizeSkills(data);
+        const publishedAt = new Date().toISOString();
+        if (!normalized.settings) {
+            normalized.settings = { ...INITIAL_PORTFOLIO_DATA.settings, lastPublishedAt: publishedAt };
+        }
+        else {
+            normalized.settings.lastPublishedAt = publishedAt;
+        }
+        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(normalized));
+
+        // 1. Save to Firebase Firestore when signed in as admin (visible on all devices)
+        let savedToFirebase = false;
+        let firebaseError = null;
+        if (auth.currentUser) {
+            try {
+                await savePortfolioToFirestore(normalized);
+                savedToFirebase = true;
+            }
+            catch (err) {
+                firebaseError = err?.message || 'Failed to save to Firebase Firestore.';
+            }
+        }
+
+        // 2. Also mirror to Express backend if reachable
         try {
-            const normalized = this.normalizeSkills(data);
-            const publishedAt = new Date().toISOString();
-            if (!normalized.settings) {
-                normalized.settings = { ...INITIAL_PORTFOLIO_DATA.settings, lastPublishedAt: publishedAt };
-            }
-            else {
-                normalized.settings.lastPublishedAt = publishedAt;
-            }
-            // Ensure instant local persistence
-            localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(normalized));
             const res = await fetch('/api/portfolio', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -449,17 +667,22 @@ export const api = {
                     normalized.settings.lastPublishedAt = result.lastPublishedAt;
                     localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(normalized));
                 }
-                return { success: true, lastPublishedAt: result.lastPublishedAt || publishedAt };
+                if (savedToFirebase || !firebaseError) {
+                    return { success: true, lastPublishedAt: result.lastPublishedAt || publishedAt, savedToFirebase };
+                }
             }
-            if (res.status === 404 || !isJson) {
-                return { success: true, lastPublishedAt: publishedAt, localOnly: true };
-            }
-            return { success: false, error: result.error || 'Server error saving portfolio' };
         }
-        catch (err) {
-            console.warn('Network issue saving portfolio to server, cached locally:', err);
-            return { success: true, lastPublishedAt: new Date().toISOString() };
+        catch {
+            // Static host without server.js
         }
+
+        if (savedToFirebase) {
+            return { success: true, lastPublishedAt: publishedAt, savedToFirebase: true };
+        }
+        if (firebaseError) {
+            return { success: false, error: firebaseError };
+        }
+        return { success: true, lastPublishedAt: publishedAt, localOnly: true };
     },
     async savePortfolio(data) {
         return this.saveAndPublishPortfolio(data);
@@ -601,25 +824,30 @@ export const api = {
             reader.readAsDataURL(file);
         });
     },
-    // Contact Form
+    // Contact Form (persists to Firebase Firestore for cross-device visibility)
     async submitContactForm(name, email, message) {
         try {
-            const res = await fetch('/api/contact', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ name, email, message })
-            });
-            const { data, isJson } = await parseJsonResponse(res);
-            if (res.ok && isJson && data.success) {
-                return { success: true, message: data.message };
-            }
-            return { success: false, error: data.error || 'Failed to submit contact message' };
+            return await submitContactMessageToFirestore({ name, email, message });
         }
         catch {
-            return { success: true, message: 'Message recorded successfully! Thank you.' };
+            try {
+                const res = await fetch('/api/contact', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name, email, message })
+                });
+                const { data, isJson } = await parseJsonResponse(res);
+                if (res.ok && isJson && data.success) {
+                    return { success: true, message: data.message };
+                }
+                return { success: false, error: data.error || 'Failed to submit contact message' };
+            }
+            catch {
+                return { success: false, error: 'Could not send your message right now. Please try emailing directly.' };
+            }
         }
     },
-    // GitHub Integrations
+    // GitHub Integrations (uses backend when available, falls back directly to GitHub REST API on static hosts)
     async fetchGitHubRepo(url) {
         try {
             const res = await fetch('/api/github/fetch-repo', {
@@ -627,11 +855,22 @@ export const api = {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ url })
             });
-            const { data } = await parseJsonResponse(res);
-            return data;
+            const { data, isJson } = await parseJsonResponse(res);
+            if (res.ok && isJson && data.success && data.project) {
+                return data;
+            }
+            if (res.status !== 404 && isJson && data.error) {
+                return data;
+            }
+            return await fetchGitHubRepoDirect(url);
         }
-        catch (err) {
-            return { success: false, error: err.message || 'Failed to fetch GitHub repository' };
+        catch {
+            try {
+                return await fetchGitHubRepoDirect(url);
+            }
+            catch (directErr) {
+                return { success: false, error: directErr?.message || 'Failed to fetch GitHub repository' };
+            }
         }
     },
     async fetchGitHubUserRepos(username) {
@@ -641,11 +880,22 @@ export const api = {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ username })
             });
-            const { data } = await parseJsonResponse(res);
-            return data;
+            const { data, isJson } = await parseJsonResponse(res);
+            if (res.ok && isJson && data.success && Array.isArray(data.repos)) {
+                return data;
+            }
+            if (res.status !== 404 && isJson && data.error) {
+                return data;
+            }
+            return await fetchGitHubUserReposDirect(username);
         }
-        catch (err) {
-            return { success: false, error: err.message || 'Failed to fetch user repositories' };
+        catch {
+            try {
+                return await fetchGitHubUserReposDirect(username);
+            }
+            catch (directErr) {
+                return { success: false, error: directErr?.message || 'Failed to fetch user repositories' };
+            }
         }
     },
     // Dynamic GitHub Activity Dashboard Data

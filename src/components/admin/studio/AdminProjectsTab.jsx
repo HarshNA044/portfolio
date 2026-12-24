@@ -111,6 +111,73 @@ export const AdminProjectsTab = ({ data, onChange }) => {
         }
         setTechInput('');
     };
+    const [ghImportingId, setGhImportingId] = useState(null);
+    const makeUniqueSlug = (base, existingList) => {
+        const clean = slugify(base) || `project-${Date.now().toString().slice(-4)}`;
+        const used = new Set((existingList || []).map((p) => p.slug || getProjectSlug(p)));
+        if (!used.has(clean))
+            return clean;
+        let n = 2;
+        while (used.has(`${clean}-${n}`))
+            n++;
+        return `${clean}-${n}`;
+    };
+    const buildImportedProject = (rawProj, fallbackRepo = null) => {
+        const title = rawProj.title || fallbackRepo?.name || 'GitHub Project';
+        const description = rawProj.shortDescription || fallbackRepo?.description || `Open source project: ${title}`;
+        const existingSections = Array.isArray(rawProj.sections) && rawProj.sections.length > 0
+            ? rawProj.sections
+            : [
+                {
+                    id: 'overview',
+                    title: 'Overview',
+                    blocks: [{ type: 'paragraph', text: description }],
+                },
+                ...(Array.isArray(rawProj.features) && rawProj.features.length > 0
+                    ? [{
+                        id: 'key-features',
+                        title: 'Key Features',
+                        blocks: [{ type: 'list', items: rawProj.features }],
+                    }]
+                    : []),
+            ];
+        const rawDemo = rawProj.demoUrl || fallbackRepo?.homepage || '';
+        const normalizedDemo = rawDemo && !/^https?:\/\//i.test(rawDemo) && rawDemo.includes('.')
+            ? `https://${rawDemo}`
+            : rawDemo;
+        return {
+            ...rawProj,
+            id: `proj-gh-${fallbackRepo?.id || Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+            slug: makeUniqueSlug(rawProj.slug || title, cmsProjects),
+            title,
+            tagline: rawProj.tagline || fallbackRepo?.description || '',
+            category: rawProj.category || fallbackRepo?.language || 'Open Source',
+            shortDescription: description,
+            detailedDescription: rawProj.detailedDescription || description,
+            thumbnailUrl: rawProj.thumbnailUrl || '',
+            images: rawProj.images || [],
+            screenshots: rawProj.screenshots || [],
+            sections: existingSections,
+            technologies: Array.isArray(rawProj.technologies) && rawProj.technologies.length > 0
+                ? rawProj.technologies
+                : [
+                    ...(fallbackRepo?.language ? [fallbackRepo.language] : []),
+                    ...(Array.isArray(fallbackRepo?.topics) ? fallbackRepo.topics.slice(0, 6) : []),
+                ],
+            githubUrl: rawProj.githubUrl || fallbackRepo?.htmlUrl || fallbackRepo?.html_url || fallbackRepo?.url || '',
+            demoUrl: normalizedDemo || '',
+            features: Array.isArray(rawProj.features) ? rawProj.features : [],
+            status: 'Completed',
+            displayDate: new Date().toLocaleDateString('en-US', {
+                month: 'long',
+                year: 'numeric',
+            }),
+            readingTime: existingSections.length > 1 ? '4 min read' : '3 min read',
+            role: 'Creator',
+            featured: false,
+            order: cmsProjects.length + 1,
+        };
+    };
     // GitHub import handlers
     const handleGitHubImport = async () => {
         const val = ghInput.trim();
@@ -120,22 +187,16 @@ export const AdminProjectsTab = ({ data, onChange }) => {
         setGhError(null);
         setGhRepos([]);
         try {
-            if (val.includes('github.com/') && val.split('github.com/')[1]?.includes('/')) {
+            const cleaned = val
+                .replace(/^https?:\/\/(www\.)?github\.com\//i, '')
+                .replace(/^github\.com\//i, '')
+                .split(/[?#]/)[0]
+                .replace(/\/+$/, '');
+            const isSingleRepo = cleaned.includes('/') && !val.startsWith('@');
+            if (isSingleRepo) {
                 const res = await api.fetchGitHubRepo(val);
                 if (res.success && res.project) {
-                    const imported = {
-                        ...res.project,
-                        id: res.project.id || `proj-gh-${Date.now()}`,
-                        slug: slugify(res.project.title || `repo-${Date.now()}`),
-                        displayDate: new Date().toLocaleDateString('en-US', {
-                            month: 'long',
-                            year: 'numeric',
-                        }),
-                        readingTime: '4 min read',
-                        role: 'Creator',
-                        featured: false,
-                        order: cmsProjects.length + 1,
-                    };
+                    const imported = buildImportedProject(res.project);
                     onChange((prev) => ({
                         ...prev,
                         projects: [imported, ...(prev.projects || [])],
@@ -149,10 +210,15 @@ export const AdminProjectsTab = ({ data, onChange }) => {
                 }
             }
             else {
-                const username = val.replace(/^@/, '').replace(/https?:\/\/github\.com\//i, '').replace(/\/.*$/, '');
+                const username = val.replace(/^@/, '').replace(/https?:\/\/(www\.)?github\.com\//i, '').replace(/\/.*$/, '');
                 const res = await api.fetchGitHubUserRepos(username);
                 if (res.success && Array.isArray(res.repos)) {
-                    setGhRepos(res.repos);
+                    if (res.repos.length === 0) {
+                        setGhError(`No public repositories found for "${username}".`);
+                    }
+                    else {
+                        setGhRepos(res.repos);
+                    }
                 }
                 else {
                     setGhError(res.error || 'No public repositories found.');
@@ -166,54 +232,32 @@ export const AdminProjectsTab = ({ data, onChange }) => {
             setGhLoading(false);
         }
     };
-    const importRepoFromList = (repo) => {
-        const title = repo.name || 'GitHub Project';
-        const imported = {
-            id: `proj-gh-${repo.id || Date.now()}`,
-            slug: slugify(title),
-            title,
-            tagline: repo.description || '',
-            category: repo.language || 'Open Source',
-            shortDescription: repo.description || `Open source repository: ${title}`,
-            detailedDescription: repo.description || '',
-            thumbnailUrl: '',
-            images: [],
-            screenshots: [],
-            sections: [
-                {
-                    id: 'overview',
-                    title: 'Overview',
-                    blocks: [
-                        {
-                            type: 'paragraph',
-                            text: repo.description || `Imported from GitHub (${repo.html_url || ''}).`,
-                        },
-                    ],
-                },
-            ],
-            technologies: [
-                ...(repo.language ? [repo.language] : []),
-                ...(Array.isArray(repo.topics) ? repo.topics.slice(0, 5) : []),
-            ],
-            githubUrl: repo.html_url || repo.url,
-            demoUrl: repo.homepage || undefined,
-            features: [],
-            status: 'Completed',
-            displayDate: new Date().toLocaleDateString('en-US', {
-                month: 'long',
-                year: 'numeric',
-            }),
-            readingTime: '3 min read',
-            role: 'Creator',
-            featured: false,
-            order: cmsProjects.length + 1,
-        };
-        onChange((prev) => ({
-            ...prev,
-            projects: [imported, ...(prev.projects || [])],
-        }));
-        setEditingId(imported.id);
-        setGhOpen(false);
+    const importRepoFromList = async (repo) => {
+        const repoUrl = repo.htmlUrl || repo.html_url || repo.fullName || repo.url || '';
+        setGhImportingId(repo.id || repo.name);
+        setGhError(null);
+        try {
+            let fullProject = null;
+            if (repoUrl) {
+                const res = await api.fetchGitHubRepo(repoUrl);
+                if (res.success && res.project) {
+                    fullProject = res.project;
+                }
+            }
+            const imported = buildImportedProject(fullProject || {}, repo);
+            onChange((prev) => ({
+                ...prev,
+                projects: [imported, ...(prev.projects || [])],
+            }));
+            setEditingId(imported.id);
+            setGhOpen(false);
+        }
+        catch (err) {
+            setGhError(err?.message || 'Failed to import repository details.');
+        }
+        finally {
+            setGhImportingId(null);
+        }
     };
     // =========================================================================
     // FULL CASE-STUDY EDITOR VIEW
@@ -605,14 +649,22 @@ export const AdminProjectsTab = ({ data, onChange }) => {
             </div>
             {ghError && (<p className="text-[12.5px] text-red-600 dark:text-red-400">{ghError}</p>)}
             {ghRepos.length > 0 && (<div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 max-h-72 overflow-y-auto pt-2">
-                {ghRepos.map((r) => (<button key={r.id || r.name} type="button" onClick={() => importRepoFromList(r)} className="text-left p-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-[#141722] hover:border-blue-500/60 transition-colors cursor-pointer">
-                    <div className="font-mono text-[13px] font-semibold text-[#101218] dark:text-[#F4F5F8] truncate">
-                      {r.name}
-                    </div>
-                    <p className="text-[12px] text-zinc-500 line-clamp-1 mt-0.5">
-                      {r.description || 'No description'}
-                    </p>
-                  </button>))}
+                {ghRepos.map((r) => {
+                    const isImporting = ghImportingId === (r.id || r.name);
+                    return (<button key={r.id || r.name} type="button" disabled={ghImportingId !== null} onClick={() => importRepoFromList(r)} className="text-left p-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-[#141722] hover:border-blue-500/60 transition-colors cursor-pointer disabled:opacity-60">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="font-mono text-[13px] font-semibold text-[#101218] dark:text-[#F4F5F8] truncate">
+                            {r.name}
+                          </div>
+                          {isImporting ? (<Loader2 className="w-3.5 h-3.5 text-blue-500 animate-spin shrink-0"/>) : (r.language ? (<span className="font-mono text-[10.5px] text-blue-600 dark:text-blue-400 shrink-0">
+                              {r.language}
+                            </span>) : null)}
+                        </div>
+                        <p className="text-[12px] text-zinc-500 line-clamp-1 mt-0.5">
+                          {r.description || 'No description'}
+                        </p>
+                      </button>);
+                })}
               </div>)}
           </div>
         </SectionCard>)}

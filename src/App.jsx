@@ -1,10 +1,14 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { HashRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { onAuthStateChanged } from 'firebase/auth';
 import { MotionConfig, AnimatePresence, motion } from 'motion/react';
+import { auth } from './firebase';
+import { checkAdminStatus } from './services/firebaseStore';
 import { INITIAL_PORTFOLIO_DATA } from './data/initialData';
 import { getAllProjectPosts } from './data/projects';
 import { api } from './services/api';
 import { useTheme } from './hooks/useTheme';
+import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { Navbar } from './components/common/Navbar';
 import { HeroSection } from './components/sections/HeroSection';
 import { ProjectsSection } from './components/sections/ProjectsSection';
@@ -90,17 +94,26 @@ export function App() {
     const [portfolioData, setPortfolioData] = useState(() => {
         return api.getCachedPortfolio() || INITIAL_PORTFOLIO_DATA;
     });
-    const [isLoadingPortfolio, setIsLoadingPortfolio] = useState(() => !api.getCachedPortfolio());
+    const [isLoadingPortfolio, setIsLoadingPortfolio] = useState(true);
     const [isAdminAuthenticated, setIsAdminAuthenticated] = useState(false);
     const [isInAdminMode, setIsInAdminMode] = useState(false);
     const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
     useEffect(() => {
+        const unsubscribe = onAuthStateChanged(auth, async (user) => {
+            if (!user) {
+                setIsAdminAuthenticated(false);
+                return;
+            }
+            const allowed = await checkAdminStatus(user);
+            setIsAdminAuthenticated(allowed);
+        });
+        return unsubscribe;
+    }, []);
+    useEffect(() => {
         async function init() {
-            const auth = api.isAdminAuthenticated();
-            setIsAdminAuthenticated(auth);
             try {
                 const remoteData = await api.getPortfolio();
-                if (remoteData && api.hasMeaningfulData(remoteData)) {
+                if (remoteData) {
                     setPortfolioData(remoteData);
                 }
             }
@@ -114,8 +127,7 @@ export function App() {
         init();
     }, []);
     const handleOpenAdmin = () => {
-        if (api.isAdminAuthenticated()) {
-            setIsAdminAuthenticated(true);
+        if (isAdminAuthenticated) {
             setIsInAdminMode(true);
         }
         else {
@@ -128,16 +140,20 @@ export function App() {
         setIsInAdminMode(true);
     };
     if (isInAdminMode && isAdminAuthenticated) {
-        return (<MotionConfig reducedMotion="user">
-        <AdminDashboard initialData={portfolioData} onExit={() => setIsInAdminMode(false)} onSaveSuccess={(updated) => setPortfolioData(updated)} isDark={isDark} onToggleTheme={toggleTheme}/>
-      </MotionConfig>);
+        return (<ErrorBoundary>
+        <MotionConfig reducedMotion="user">
+          <AdminDashboard initialData={portfolioData} onExit={() => setIsInAdminMode(false)} onSaveSuccess={(updated) => setPortfolioData(updated)} isDark={isDark} onToggleTheme={toggleTheme}/>
+        </MotionConfig>
+      </ErrorBoundary>);
     }
-    return (<MotionConfig reducedMotion="user">
-      <HashRouter>
-        <PortfolioShell portfolioData={portfolioData} isLoadingPortfolio={isLoadingPortfolio} isDark={isDark} onToggleTheme={toggleTheme} onOpenAdmin={handleOpenAdmin}/>
+    return (<ErrorBoundary>
+      <MotionConfig reducedMotion="user">
+        <HashRouter>
+          <PortfolioShell portfolioData={portfolioData} isLoadingPortfolio={isLoadingPortfolio} isDark={isDark} onToggleTheme={toggleTheme} onOpenAdmin={handleOpenAdmin}/>
 
-        <AdminAuthModal isOpen={isAuthModalOpen} onClose={() => setIsAuthModalOpen(false)} onAuthenticated={handleAdminAuthenticated}/>
-      </HashRouter>
-    </MotionConfig>);
+          <AdminAuthModal isOpen={isAuthModalOpen} onClose={() => setIsAuthModalOpen(false)} onAuthenticated={handleAdminAuthenticated}/>
+        </HashRouter>
+      </MotionConfig>
+    </ErrorBoundary>);
 }
 export default App;
