@@ -644,7 +644,7 @@ app.post('/api/github/activity', async (req, res) => {
         return res.json({ success: true, ...cached.data, cached: true });
     }
     try {
-        const headers = { 'User-Agent': 'AIStudio-Portfolio-App' };
+        const headers = { 'User-Agent': 'Portfolio-App' };
         if (process.env.GITHUB_TOKEN) {
             headers['Authorization'] = `Bearer ${process.env.GITHUB_TOKEN}`;
         }

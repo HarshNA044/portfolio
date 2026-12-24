@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { ImageOff } from 'lucide-react';
 export const SkeletonBlock = ({ className = '' }) => (<div aria-hidden="true" className={`skeleton-box rounded-lg ${className}`}/>);
 /**
@@ -7,13 +7,29 @@ export const SkeletonBlock = ({ className = '' }) => (<div aria-hidden="true" cl
  * instead of a fake/dummy poster image.
  */
 export const SkeletonImage = ({ src, alt, className = '', imgClassName = '', loading = 'lazy', showUnavailableLabel = true, fitMode = 'cover', onLoadComplete, }) => {
+    const imgRef = useRef(null);
+    const trimmedSrc = (src || '').trim();
+    const prevSrcRef = useRef(trimmedSrc);
     const [loaded, setLoaded] = useState(false);
     const [failed, setFailed] = useState(false);
-    const trimmedSrc = (src || '').trim();
     useEffect(() => {
-        setLoaded(false);
-        setFailed(false);
-    }, [trimmedSrc]);
+        if (prevSrcRef.current !== trimmedSrc) {
+            prevSrcRef.current = trimmedSrc;
+            setLoaded(false);
+            setFailed(false);
+        }
+        const img = imgRef.current;
+        if (trimmedSrc && img && img.complete) {
+            if (img.naturalWidth > 0) {
+                setLoaded(true);
+                setFailed(false);
+                onLoadComplete?.();
+            }
+            else {
+                setFailed(true);
+            }
+        }
+    }, [trimmedSrc, onLoadComplete]);
     const showNoImage = !trimmedSrc || failed;
     return (<div className={`relative overflow-hidden bg-zinc-100 dark:bg-[#141722] ${className}`}>
       {/* Loading shimmer (only while a real image URL is actively loading) */}
@@ -30,12 +46,12 @@ export const SkeletonImage = ({ src, alt, className = '', imgClassName = '', loa
         </div>)}
 
       {/* Real Image */}
-      {!showNoImage && (<img src={trimmedSrc} alt={alt} loading={loading} decoding="async" referrerPolicy="no-referrer" onLoad={() => {
+      {!showNoImage && (<img ref={imgRef} src={trimmedSrc} alt={alt} loading={loading} decoding="async" referrerPolicy="no-referrer" onLoad={() => {
                 setLoaded(true);
                 onLoadComplete?.();
             }} onError={() => {
                 setFailed(true);
-            }} className={`w-full h-full ${fitMode === 'contain' ? 'object-contain' : 'object-cover'} transition-opacity duration-300 ${loaded ? 'opacity-100' : 'opacity-0'} ${imgClassName}`}/>)}
+            }} className={`relative w-full h-full ${fitMode === 'contain' ? 'object-contain' : 'object-cover'} transition-opacity duration-300 ${loaded ? 'opacity-100' : 'opacity-0'} ${imgClassName}`}/>)}
     </div>);
 };
 export const ProjectsSkeleton = () => (<div className="space-y-6" aria-label="Loading projects" role="status">

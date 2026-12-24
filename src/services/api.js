@@ -898,19 +898,154 @@ export const api = {
             }
         }
     },
-    // Dynamic GitHub Activity Dashboard Data
+    // Dynamic GitHub Activity Dashboard Data (uses backend when available, falls back directly to public APIs on static hosts)
     async fetchGitHubActivity(username) {
+        const cleanUser = String(username || '')
+            .trim()
+            .replace(/^https?:\/\/(www\.)?github\.com\//i, '')
+            .replace(/^@/, '')
+            .replace(/\/$/, '')
+            .split(/[/?#]/)[0];
+        if (!cleanUser) {
+            return { success: false, error: 'GitHub username is required' };
+        }
+        const fetchDirect = async () => {
+            const cacheKey = `gh_activity_cache_${cleanUser.toLowerCase()}`;
+            try {
+                const rawCached = sessionStorage.getItem(cacheKey);
+                if (rawCached) {
+                    const parsed = JSON.parse(rawCached);
+                    if (parsed?.timestamp && Date.now() - parsed.timestamp < 15 * 60 * 1000 && parsed.payload?.success) {
+                        return parsed.payload;
+                    }
+                }
+            }
+            catch { }
+
+            const currentYear = new Date().getFullYear();
+            const langColors = {
+                Python: '#3572A5',
+                TypeScript: '#3178c6',
+                JavaScript: '#f1e05a',
+                HTML: '#e34c26',
+                CSS: '#563d7c',
+                'C++': '#f34b7d',
+                C: '#555555',
+                Java: '#b07219',
+                Go: '#00ADD8',
+                Rust: '#dea584',
+                PHP: '#4F5D95',
+                Ruby: '#701516',
+                Swift: '#F05138',
+                Kotlin: '#A97BFF',
+                Dart: '#00B4AB',
+                Shell: '#89e051',
+                'Jupyter Notebook': '#DA5B0B',
+                Vue: '#41b883',
+            };
+
+            const [userRes, reposRes, contribRes] = await Promise.all([
+                fetch(`https://api.github.com/users/${encodeURIComponent(cleanUser)}`).catch(() => null),
+                fetch(`https://api.github.com/users/${encodeURIComponent(cleanUser)}/repos?per_page=100&sort=pushed`).catch(() => null),
+                fetch(`https://github-contributions-api.jogruber.de/v4/${encodeURIComponent(cleanUser)}?y=${currentYear}`).catch(() => null),
+            ]);
+
+            if (userRes && userRes.status === 404) {
+                return { success: false, error: `GitHub user "${cleanUser}" not found` };
+            }
+
+            const userData = userRes && userRes.ok ? await userRes.json() : null;
+            const reposData = reposRes && reposRes.ok ? await reposRes.json() : [];
+            const contribData = contribRes && contribRes.ok ? await contribRes.json() : null;
+
+            if (!userData && !contribData) {
+                return { success: false, error: 'GitHub API rate limit exceeded. Please try again shortly.' };
+            }
+
+            let totalStars = 0;
+            let totalForks = 0;
+            const languageCounts = {};
+            if (Array.isArray(reposData)) {
+                reposData.forEach((r) => {
+                    totalStars += r.stargazers_count || 0;
+                    totalForks += r.forks_count || 0;
+                    if (r.language) {
+                        languageCounts[r.language] = (languageCounts[r.language] || 0) + 1;
+                    }
+                });
+            }
+
+            const totalLangProjects = Object.values(languageCounts).reduce((a, b) => a + b, 0) || 1;
+            const languages = Object.entries(languageCounts)
+                .map(([name, count]) => ({
+                    name,
+                    count,
+                    percentage: Math.round((count / totalLangProjects) * 100),
+                    color: langColors[name] || '#3B82F6',
+                }))
+                .sort((a, b) => b.count - a.count)
+                .slice(0, 6);
+
+            const days = Array.isArray(contribData?.contributions) ? contribData.contributions : [];
+            const totalLastYear = contribData?.total?.[String(currentYear)]
+                ?? contribData?.total?.lastYear
+                ?? days.reduce((acc, d) => acc + (d.count || 0), 0);
+
+            const payload = {
+                success: true,
+                user: {
+                    login: userData?.login || cleanUser,
+                    name: userData?.name || userData?.login || cleanUser,
+                    avatarUrl: userData?.avatar_url || `https://github.com/${cleanUser}.png`,
+                    bio: userData?.bio || '',
+                    location: userData?.location || '',
+                    publicRepos: userData?.public_repos ?? (Array.isArray(reposData) ? reposData.length : 0),
+                    followers: userData?.followers || 0,
+                    following: userData?.following || 0,
+                    htmlUrl: userData?.html_url || `https://github.com/${cleanUser}`,
+                },
+                stats: {
+                    totalRepos: userData?.public_repos ?? (Array.isArray(reposData) ? reposData.length : 0),
+                    totalStars,
+                    totalForks,
+                    totalCommitsLastYear: totalLastYear,
+                    topLanguage: languages[0]?.name || '',
+                },
+                languages,
+                contributions: {
+                    totalLastYear,
+                    days,
+                },
+            };
+            try {
+                sessionStorage.setItem(cacheKey, JSON.stringify({ timestamp: Date.now(), payload }));
+            }
+            catch { }
+            return payload;
+        };
+
         try {
             const res = await fetch('/api/github/activity', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ username })
+                body: JSON.stringify({ username: cleanUser })
             });
-            const { data } = await parseJsonResponse(res);
-            return data;
+            const { data, isJson } = await parseJsonResponse(res);
+            if (res.ok && isJson && data.success) {
+                return data;
+            }
+            if (res.status !== 404 && isJson && data.error && !/rate limit/i.test(data.error)) {
+                return data;
+            }
+            return await fetchDirect();
         }
-        catch (err) {
-            return { success: false, error: err.message || 'Failed to load GitHub activity' };
+        catch {
+            try {
+                return await fetchDirect();
+            }
+            catch (err) {
+                return { success: false, error: err?.message || 'Failed to load GitHub activity' };
+            }
         }
     },
     // Password change & Portfolio reset

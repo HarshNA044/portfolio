@@ -173,16 +173,16 @@ export const ProjectDetailPage = ({ allProjects = [], isLoading = false, }) => {
       <article className="min-h-screen bg-[#F8F9FC] dark:bg-[#090A0F] text-[#101218] dark:text-[#F4F5F8] pb-24">
         {/* Full-Width Cover Header */}
         <div className="relative w-full h-[420px] sm:h-[480px] lg:h-[520px] overflow-hidden bg-[#090A0F]">
-          <motion.div initial={{ scale: 1.04 }} animate={{ scale: 1 }} transition={{ duration: 0.7, ease: EASE_OUT }} className="absolute inset-0">
+          <motion.div initial={{ scale: 1.04 }} animate={{ scale: 1 }} transition={{ duration: 0.7, ease: EASE_OUT }} className="absolute inset-0 z-0">
             {project.coverImage ? (<SkeletonImage src={project.coverImage} alt={project.coverAlt || `${project.title} cover image`} loading="eager" className="w-full h-full" showUnavailableLabel={false}/>) : (<div className="w-full h-full studio-grid studio-glow bg-[#090A0F]"/>)}
           </motion.div>
 
           {/* Dual Measured Dark Gradient Scrims */}
-          <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-zinc-950/90 via-zinc-950/60 to-zinc-950/30 dark:from-[#090A0F] dark:via-[#090A0F]/65 dark:to-[#090A0F]/30"/>
-          <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-r from-zinc-950/75 via-zinc-950/30 to-transparent dark:from-[#090A0F]/80 dark:via-[#090A0F]/35 dark:to-transparent"/>
+          <div aria-hidden="true" className="absolute inset-0 z-[1] pointer-events-none bg-gradient-to-t from-zinc-950/90 via-zinc-950/35 to-zinc-950/15 dark:from-[#090A0F] dark:via-[#090A0F]/35 dark:to-[#090A0F]/15"/>
+          <div aria-hidden="true" className="absolute inset-0 z-[1] pointer-events-none bg-gradient-to-r from-zinc-950/70 via-zinc-950/20 to-transparent dark:from-[#090A0F]/75 dark:via-[#090A0F]/20 dark:to-transparent"/>
 
           {/* Overlaid Header Controls & Bottom Title Block */}
-          <div className="relative h-full max-w-[1200px] mx-auto px-5 sm:px-8 py-6 sm:py-8 flex flex-col justify-between text-white">
+          <div className="relative z-10 h-full max-w-[1200px] mx-auto px-5 sm:px-8 py-6 sm:py-8 flex flex-col justify-between text-white">
             {/* Top Bar */}
             <div className="flex items-center justify-between gap-4">
               <Link to="/projects" className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/90 hover:bg-white text-[#101218] border border-white/60 shadow-sm dark:bg-[#090A0F]/65 dark:hover:bg-[#090A0F]/85 dark:text-white dark:border-white/15 backdrop-blur-md text-xs sm:text-sm font-medium transition-colors whitespace-nowrap">
