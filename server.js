@@ -348,12 +348,12 @@ app.post('/api/contact', (req, res) => {
 // Media Upload & Library Endpoints
 // -------------------------------------------------------------
 app.post('/api/media/upload', (req, res) => {
-    const { fileName, fileType, dataBase64, category = 'other', label } = req.body;
+    const { fileName, fileType, dataBase64, category = 'other', label } = req.body || {};
     if (!fileName || !dataBase64) {
         return res.status(400).json({ success: false, error: 'Missing file data' });
     }
     try {
-        const matches = dataBase64.match(/^data:([A-Za-z-+\/]+);base64,(.+)$/);
+        const matches = dataBase64.match(/^data:([^;]+);base64,(.+)$/);
         const buffer = matches ? Buffer.from(matches[2], 'base64') : Buffer.from(dataBase64, 'base64');
         // Create sanitized unique filename
         const ext = path.extname(fileName) || (fileType === 'pdf' ? '.pdf' : '.png');
@@ -814,13 +814,13 @@ app.post('/api/github/activity', async (req, res) => {
     }
 });
 app.post('/api/resume/upload-and-parse', async (req, res) => {
-    const { fileName, fileBase64, mimeType } = req.body;
+    const { fileName, fileBase64, mimeType } = req.body || {};
     if (!fileBase64) {
         return res.status(400).json({ success: false, error: 'No resume file provided' });
     }
     try {
         // 1. Decode base64 to buffer
-        const matches = fileBase64.match(/^data:([A-Za-z-+\/]+);base64,(.+)$/);
+        const matches = fileBase64.match(/^data:([^;]+);base64,(.+)$/);
         const buffer = matches ? Buffer.from(matches[2], 'base64') : Buffer.from(fileBase64, 'base64');
         // Save resume to media library
         const ext = path.extname(fileName || 'resume.pdf') || '.pdf';
@@ -1192,6 +1192,22 @@ function parseResumeHeuristically(text) {
         summaryNote: 'Extracted via intelligent heuristic parsing.'
     };
 }
+// Always return JSON for unknown /api routes and API body-parser/runtime errors
+app.use('/api', (req, res) => {
+    res.status(404).json({ success: false, error: `API endpoint not found: ${req.method} ${req.originalUrl}` });
+});
+app.use((err, req, res, next) => {
+    if (req.path.startsWith('/api')) {
+        const status = err.status || err.statusCode || 500;
+        return res.status(status).json({
+            success: false,
+            error: status === 413
+                ? 'Uploaded file exceeds the 50MB server limit.'
+                : (err.message || 'Server error processing request')
+        });
+    }
+    next(err);
+});
 // -------------------------------------------------------------
 // Vite Middleware / SPA Static Fallback
 // -------------------------------------------------------------

@@ -1,6 +1,38 @@
 import { INITIAL_PORTFOLIO_DATA } from '../data/initialData';
 const LOCAL_STORAGE_KEY = 'portfolio_cms_data_cache';
 const AUTH_TOKEN_KEY = 'portfolio_admin_token';
+
+async function parseJsonResponse(res) {
+    const text = await res.text();
+    if (!text) {
+        return { data: {}, isJson: true };
+    }
+    try {
+        return { data: JSON.parse(text), isJson: true };
+    }
+    catch {
+        const snippet = text.trim().slice(0, 120);
+        if (res.status === 404 || /the page could not be found/i.test(snippet)) {
+            return {
+                data: {
+                    success: false,
+                    error: 'The backend API endpoint is unavailable on this host (404). Make sure the Express server (server.js) is running.'
+                },
+                isJson: false
+            };
+        }
+        return {
+            data: {
+                success: false,
+                error: res.status === 413
+                    ? 'The uploaded file is too large for the server.'
+                    : `Server returned an unexpected response (HTTP ${res.status}).`
+            },
+            isJson: false
+        };
+    }
+}
+
 export const api = {
     // Authentication
     getAdminToken() {
@@ -16,7 +48,7 @@ export const api = {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ password })
             });
-            const data = await res.json();
+            const { data } = await parseJsonResponse(res);
             if (res.ok && data.success && data.token) {
                 sessionStorage.setItem(AUTH_TOKEN_KEY, data.token);
                 return { success: true, token: data.token };
@@ -44,7 +76,10 @@ export const api = {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ token })
             });
-            const data = await res.json();
+            const { data, isJson } = await parseJsonResponse(res);
+            if (!isJson) {
+                return true;
+            }
             return Boolean(data.valid);
         }
         catch {
@@ -346,8 +381,8 @@ export const api = {
         try {
             const res = await fetch('/api/portfolio');
             if (res.ok) {
-                const result = await res.json();
-                if (result.success && result.data) {
+                const { data: result, isJson } = await parseJsonResponse(res);
+                if (isJson && result.success && result.data) {
                     serverData = result.data;
                 }
             }
@@ -408,8 +443,8 @@ export const api = {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(normalized)
             });
-            const result = await res.json();
-            if (res.ok && result.success) {
+            const { data: result, isJson } = await parseJsonResponse(res);
+            if (res.ok && isJson && result.success) {
                 if (result.lastPublishedAt) {
                     normalized.settings.lastPublishedAt = result.lastPublishedAt;
                     localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(normalized));
@@ -442,8 +477,8 @@ export const api = {
                             mimeType: file.type
                         })
                     });
-                    const data = await res.json();
-                    if (res.ok && data.success) {
+                    const { data, isJson } = await parseJsonResponse(res);
+                    if (res.ok && isJson && data.success) {
                         resolve({
                             success: true,
                             extractedData: data.extractedData,
@@ -512,8 +547,8 @@ export const api = {
                             label: label || file.name
                         })
                     });
-                    const data = await res.json();
-                    if (res.ok && data.success) {
+                    const { data, isJson } = await parseJsonResponse(res);
+                    if (res.ok && isJson && data.success) {
                         resolve({ success: true, media: data.media });
                     }
                     else {
@@ -558,8 +593,8 @@ export const api = {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ name, email, message })
             });
-            const data = await res.json();
-            if (res.ok && data.success) {
+            const { data, isJson } = await parseJsonResponse(res);
+            if (res.ok && isJson && data.success) {
                 return { success: true, message: data.message };
             }
             return { success: false, error: data.error || 'Failed to submit contact message' };
@@ -576,7 +611,7 @@ export const api = {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ url })
             });
-            const data = await res.json();
+            const { data } = await parseJsonResponse(res);
             return data;
         }
         catch (err) {
@@ -590,7 +625,7 @@ export const api = {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ username })
             });
-            const data = await res.json();
+            const { data } = await parseJsonResponse(res);
             return data;
         }
         catch (err) {
@@ -605,7 +640,7 @@ export const api = {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ username })
             });
-            const data = await res.json();
+            const { data } = await parseJsonResponse(res);
             return data;
         }
         catch (err) {
