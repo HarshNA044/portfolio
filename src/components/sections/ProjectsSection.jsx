@@ -8,17 +8,17 @@ const EASE_OUT = [0.16, 1, 0.3, 1];
 export const ProjectsSection = ({ projects = [], isLoading = false, }) => {
     const featured = projects.filter((p) => p.featured).slice(0, 3);
     const displayProjects = featured.length >= 3 ? featured : projects.slice(0, 3);
-    return (<section id="projects" className="py-20 sm:py-24 bg-[#F8F9FC] dark:bg-[#090A0F] border-b border-zinc-200/90 dark:border-zinc-800/90">
+    return (<section id="projects" className="py-10 sm:py-14 bg-[#F8F9FC] dark:bg-[#090A0F]">
       <div className="max-w-[1200px] mx-auto px-5 sm:px-8">
         {/* Section Header */}
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10 pb-6 border-b border-zinc-200/90 dark:border-zinc-800/90">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-7 pb-4 border-b border-zinc-200/90 dark:border-zinc-800/90">
           <div className="space-y-2 max-w-xl">
             <h2 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-balance text-[#101218] dark:text-[#F4F5F8]">
               Featured Projects
             </h2>
           </div>
 
-          <Link to="/projects" className="inline-flex items-center gap-1.5 font-mono text-xs sm:text-sm font-medium text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 transition-colors whitespace-nowrap self-start sm:self-auto">
+          <Link to="/projects" className="inline-flex items-center gap-1.5 font-mono text-xs sm:text-sm font-medium text-[#101218] dark:text-[#F4F5F8] hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors whitespace-nowrap self-start sm:self-auto">
             <span>All projects ({projects.length})</span>
             <ArrowRight className="w-4 h-4" aria-hidden="true"/>
           </Link>

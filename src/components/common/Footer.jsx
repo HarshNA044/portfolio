@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { Github, Linkedin, Mail, Settings, ArrowUp, Check, Send, AlertCircle } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { api } from '../../services/api';
 
 const EASE_OUT = [0.22, 1, 0.36, 1];
 
@@ -35,26 +34,27 @@ export const Footer = ({ profile, onOpenAdmin, showContactSection = true }) => {
         return next;
     };
 
-    const handleSubmit = async (e) => {
+    const handleSubmit = (e) => {
         e.preventDefault();
         const validationErrors = validate();
         setErrors(validationErrors);
         if (Object.keys(validationErrors).length > 0)
             return;
         setSubmitting(true);
-        try {
-            await api.submitContactForm(name.trim(), email.trim(), message.trim());
-        }
-        catch {
-            // Gracefully confirm UI state even if offline / demo
-        }
-        finally {
-            setSubmitting(false);
-            setSubmitted(true);
-            setName('');
-            setEmail('');
-            setMessage('');
-        }
+        const subject = encodeURIComponent(`Portfolio Inquiry from ${name.trim()}`);
+        const body = encodeURIComponent(`${message.trim()}\n\n—\n${name.trim()}\n${email.trim()}`);
+        const mailtoUrl = `mailto:${targetEmail}?subject=${subject}&body=${body}`;
+        const link = document.createElement('a');
+        link.href = mailtoUrl;
+        link.style.display = 'none';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        setSubmitting(false);
+        setSubmitted(true);
+        setName('');
+        setEmail('');
+        setMessage('');
     };
 
     const clearError = (field) => {
@@ -68,7 +68,7 @@ export const Footer = ({ profile, onOpenAdmin, showContactSection = true }) => {
     return (
         <footer className="bg-[#FAFAFA] dark:bg-[#0A0A0B] text-[#111113] dark:text-[#F4F4F5]">
             {showContactSection && (
-                <section id="contact" className="py-20 sm:py-28 border-b border-zinc-200 dark:border-zinc-800">
+                <section id="contact" className="py-10 sm:py-14">
                     <div className="max-w-[1200px] mx-auto px-5 sm:px-8">
                         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-start">
                             {/* Left Copy */}
@@ -81,7 +81,7 @@ export const Footer = ({ profile, onOpenAdmin, showContactSection = true }) => {
                                 </p>
                                 <a
                                     href={`mailto:${targetEmail}`}
-                                    className="inline-flex items-center gap-2 font-mono text-sm text-blue-600 dark:text-blue-400 hover:underline underline-offset-4"
+                                    className="inline-flex items-center gap-2 font-mono text-sm text-[#111113] dark:text-[#F4F4F5] hover:underline underline-offset-4"
                                 >
                                     <Mail className="w-4 h-4" aria-hidden="true" />
                                     <span>{targetEmail}</span>
@@ -227,7 +227,7 @@ export const Footer = ({ profile, onOpenAdmin, showContactSection = true }) => {
 
                                         {submitted && (
                                             <span role="status" className="text-sm text-zinc-600 dark:text-zinc-400">
-                                                Thanks for reaching out — I&apos;ll get back to you soon.
+                                                Opening your email app — if it doesn&apos;t open, email me directly.
                                             </span>
                                         )}
                                     </div>
@@ -256,7 +256,7 @@ export const Footer = ({ profile, onOpenAdmin, showContactSection = true }) => {
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 aria-label="GitHub"
-                                className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+                                className="hover:text-[#111113] dark:hover:text-[#F4F4F5] transition-colors"
                             >
                                 <Github className="w-4 h-4" />
                             </a>
@@ -267,7 +267,7 @@ export const Footer = ({ profile, onOpenAdmin, showContactSection = true }) => {
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 aria-label="LinkedIn"
-                                className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+                                className="hover:text-[#111113] dark:hover:text-[#F4F4F5] transition-colors"
                             >
                                 <Linkedin className="w-4 h-4" />
                             </a>
@@ -275,7 +275,7 @@ export const Footer = ({ profile, onOpenAdmin, showContactSection = true }) => {
                         <a
                             href={`mailto:${targetEmail}`}
                             aria-label="Email"
-                            className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+                            className="hover:text-[#111113] dark:hover:text-[#F4F4F5] transition-colors"
                         >
                             <Mail className="w-4 h-4" />
                         </a>

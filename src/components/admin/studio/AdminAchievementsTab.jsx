@@ -1,6 +1,7 @@
 import React from 'react';
 import { Plus, Trash2, ArrowUp, ArrowDown, Trophy } from 'lucide-react';
 import { SectionCard, Field, TextInput, TextArea, TabHeader, PrimaryButton } from './ui';
+import { formatExactDate, getTodayIsoDate, toIsoDateString } from '../../../utils/formatDate';
 
 export const AdminAchievementsTab = ({ data, onChange }) => {
     const achievements = data.achievements || [];
@@ -10,7 +11,7 @@ export const AdminAchievementsTab = ({ data, onChange }) => {
             id: `ach-${Date.now()}`,
             title: 'New Achievement',
             organization: '',
-            date: new Date().getFullYear().toString(),
+            date: getTodayIsoDate(),
             positionOrResult: '',
             description: '',
             externalUrl: '',
@@ -85,7 +86,7 @@ export const AdminAchievementsTab = ({ data, onChange }) => {
             ) : (
                 <div className="space-y-4">
                     {achievements.map((ach, idx) => {
-                        const meta = [ach.positionOrResult, ach.organization, ach.date].filter(Boolean).join(' · ');
+                        const meta = [ach.positionOrResult, ach.organization, formatExactDate(ach.date)].filter(Boolean).join(' · ');
                         return (
                             <SectionCard
                                 key={ach.id || `ach-${idx}`}
@@ -145,12 +146,25 @@ export const AdminAchievementsTab = ({ data, onChange }) => {
                                                 placeholder="Coursera, Udemy, IEEE..."
                                             />
                                         </Field>
-                                        <Field label="Date / Year">
-                                            <TextInput
-                                                value={ach.date || ''}
-                                                onChange={(e) => updateAchievement(ach.id, { date: e.target.value })}
-                                                placeholder="2025"
-                                            />
+                                        <Field label="Exact Date">
+                                            <div className="flex gap-2">
+                                                <input
+                                                    type="date"
+                                                    value={toIsoDateString(ach.date)}
+                                                    onChange={(e) => {
+                                                        if (e.target.value) {
+                                                            updateAchievement(ach.id, { date: formatExactDate(e.target.value) });
+                                                        }
+                                                    }}
+                                                    aria-label="Pick exact achievement date"
+                                                    className="w-[42px] shrink-0 rounded-xl border border-zinc-200/90 dark:border-zinc-800/90 bg-white dark:bg-[#141722] px-2 py-2 text-[12px] text-[#101218] dark:text-[#F4F5F8] focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 transition-colors cursor-pointer"
+                                                />
+                                                <TextInput
+                                                    value={ach.date || ''}
+                                                    onChange={(e) => updateAchievement(ach.id, { date: e.target.value })}
+                                                    placeholder="October 18, 2025"
+                                                />
+                                            </div>
                                         </Field>
                                         <Field label="External Link (Optional)">
                                             <TextInput

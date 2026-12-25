@@ -31,14 +31,17 @@ function hexToRgb(hex, fallback) {
 function readThemeColors() {
     const styles = getComputedStyle(document.documentElement);
     const isDark = document.documentElement.classList.contains('dark');
-    const lineColor = styles.getPropertyValue('--line').trim() || (isDark ? '#27272A' : '#E4E4E7');
+    const lineColor = isDark
+        ? 'rgba(244, 244, 245, 0.24)'
+        : (styles.getPropertyValue('--line').trim() || '#E4E4E7');
     const primaryHex = styles.getPropertyValue('--primary').trim() || (isDark ? '#3B82F6' : '#2563EB');
     const [r, g, b] = hexToRgb(primaryHex, isDark ? [59, 130, 246] : [37, 99, 235]);
 
     return {
         lineColor,
-        accentLineColor: `rgba(${r}, ${g}, ${b}, 0.3)`,
+        accentLineColor: `rgba(${r}, ${g}, ${b}, ${isDark ? 0.45 : 0.3})`,
         rippleStrokeRgb: `${r}, ${g}, ${b}`,
+        isDark,
     };
 }
 
@@ -134,7 +137,7 @@ export const HeroWaveBackground = ({ containerRef }) => {
                 const phase2 = row * 0.28 + 1.4;
 
                 ctx.beginPath();
-                ctx.lineWidth = isAccent ? 1.25 : 1;
+                ctx.lineWidth = isAccent ? 1.35 : (themeColors.isDark ? 1.1 : 1);
                 ctx.strokeStyle = isAccent ? themeColors.accentLineColor : themeColors.lineColor;
 
                 for (let x = 0; x <= width + SAMPLE_STEP; x += SAMPLE_STEP) {

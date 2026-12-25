@@ -40,8 +40,8 @@ export const CodeBlock = ({ code, language = 'text', filename, }) => {
 
         <button type="button" onClick={handleCopy} aria-label={copied ? 'Code copied to clipboard' : 'Copy code snippet'} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-mono text-[11px] font-medium text-zinc-300 hover:text-white bg-zinc-800/50 hover:bg-zinc-800 border border-zinc-700/60 transition-colors whitespace-nowrap shrink-0">
           {copied ? (<>
-              <Check className="w-3.5 h-3.5 text-blue-400" aria-hidden="true"/>
-              <span className="text-blue-400">Copied</span>
+              <Check className="w-3.5 h-3.5 text-zinc-100" aria-hidden="true"/>
+              <span className="text-zinc-100">Copied</span>
             </>) : (<>
               <Copy className="w-3.5 h-3.5" aria-hidden="true"/>
               <span>Copy</span>

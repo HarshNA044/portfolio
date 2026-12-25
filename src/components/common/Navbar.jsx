@@ -5,9 +5,9 @@ import { AnimatePresence, motion } from 'motion/react';
 
 const NAV_LINKS = [
     { id: 'home', label: 'Home', path: '/' },
+    { id: 'about', label: 'About', hash: 'about' },
     { id: 'projects', label: 'Projects', path: '/projects' },
     { id: 'achievements', label: 'Achievements', hash: 'achievements' },
-    { id: 'about', label: 'About', hash: 'about' },
     { id: 'contact', label: 'Contact', hash: 'contact' },
 ];
 
@@ -106,7 +106,7 @@ export const Navbar = ({ portfolioName = 'Harsh', isDark, onToggleTheme, }) => {
     return (<motion.header initial={false} animate={{ y: hidden ? '-100%' : '0%' }} transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }} className="sticky top-0 z-40 border-b border-zinc-200 dark:border-zinc-800 bg-[#FAFAFA] dark:bg-[#0A0A0B] transition-colors duration-200">
       <div className="max-w-[1200px] mx-auto px-5 sm:px-8 h-16 flex items-center justify-between gap-8">
         {/* Wordmark */}
-        <Link to="/" onClick={() => { setHidden(false); window.scrollTo({ top: 0, behavior: 'smooth' }); }} className="font-display text-lg font-bold tracking-tight text-[#111113] dark:text-[#F4F4F5] hover:text-blue-600 dark:hover:text-blue-400 transition-colors whitespace-nowrap shrink-0" aria-label={`${displayName} home`}>
+        <Link to="/" onClick={() => { setHidden(false); window.scrollTo({ top: 0, behavior: 'smooth' }); }} className="font-display text-lg font-bold tracking-tight text-[#111113] dark:text-[#F4F4F5] hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors whitespace-nowrap shrink-0" aria-label={`${displayName} home`}>
           {displayName}
         </Link>
 
@@ -125,7 +125,7 @@ export const Navbar = ({ portfolioName = 'Harsh', isDark, onToggleTheme, }) => {
 
         {/* Theme Toggle (+ Mobile Drawer Trigger) */}
         <div className="flex items-center gap-2 shrink-0">
-          <button type="button" onClick={onToggleTheme} aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'} title={isDark ? 'Switch to light mode' : 'Switch to dark mode'} className="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#121215] text-zinc-700 dark:text-zinc-300 hover:text-blue-600 dark:hover:text-blue-400 hover:border-blue-600/40 dark:hover:border-blue-400/40 transition-colors shrink-0">
+          <button type="button" onClick={onToggleTheme} aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'} title={isDark ? 'Switch to light mode' : 'Switch to dark mode'} className="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#121215] text-zinc-700 dark:text-zinc-300 hover:text-[#111113] dark:hover:text-[#F4F4F5] hover:border-zinc-400 dark:hover:border-zinc-600 transition-colors shrink-0">
             {isDark ? <Sun className="w-4 h-4"/> : <Moon className="w-4 h-4"/>}
           </button>
 
@@ -141,7 +141,7 @@ export const Navbar = ({ portfolioName = 'Harsh', isDark, onToggleTheme, }) => {
             {NAV_LINKS.map((item) => {
                 const active = isLinkActive(item);
                 return (<button key={item.id} type="button" onClick={() => handleNavClick(item)} className={`block w-full text-left px-3.5 py-2.5 rounded-lg text-sm font-medium transition-colors ${active
-                        ? 'bg-blue-600/10 text-blue-600 dark:text-blue-400'
+                        ? 'bg-zinc-200/70 dark:bg-zinc-800 text-[#111113] dark:text-[#F4F4F5]'
                         : 'text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800/60'}`}>
                   {item.label}
                 </button>);

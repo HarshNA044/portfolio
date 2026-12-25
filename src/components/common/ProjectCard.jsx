@@ -2,9 +2,11 @@ import React, { useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, ArrowUpRight } from 'lucide-react';
 import { SkeletonImage } from './Skeleton';
+import { resolveProjectDisplayDate } from '../../utils/formatDate';
 export const ProjectCard = ({ project, variant = 'default', priority = false, }) => {
     const cardRef = useRef(null);
     const isFeatured = variant === 'featured';
+    const displayDate = resolveProjectDisplayDate(project);
     const handleMouseMove = (e) => {
         const el = cardRef.current;
         if (!el)
@@ -36,8 +38,8 @@ export const ProjectCard = ({ project, variant = 'default', priority = false, })
         <div className="space-y-3">
           {/* Top Metadata & Sliding Circular Arrow */}
           <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2 font-mono text-xs text-zinc-500 dark:text-zinc-400 min-w-0 truncate">
-              <span>{project.displayDate}</span>
+            <div className="flex items-center gap-2 font-mono text-xs text-zinc-500 dark:text-zinc-400 min-w-0 truncate tabular-nums">
+              {displayDate && <span>{displayDate}</span>}
             </div>
 
             <span aria-hidden="true" className="inline-flex items-center justify-center w-8 h-8 rounded-full border border-zinc-200 dark:border-zinc-800 text-zinc-500 dark:text-zinc-400 group-hover:bg-blue-600 group-hover:border-blue-600 group-hover:text-white group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all duration-300 shrink-0">
@@ -45,7 +47,7 @@ export const ProjectCard = ({ project, variant = 'default', priority = false, })
             </span>
           </div>
 
-          <h3 className={`font-display font-bold tracking-tight text-[#101218] dark:text-[#F4F5F8] group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors ${isFeatured ? 'text-2xl sm:text-[1.75rem] leading-tight' : 'text-lg sm:text-xl leading-snug'}`}>
+          <h3 className={`font-display font-bold tracking-tight text-[#101218] dark:text-[#F4F5F8] group-hover:text-zinc-600 dark:group-hover:text-zinc-300 transition-colors ${isFeatured ? 'text-2xl sm:text-[1.75rem] leading-tight' : 'text-lg sm:text-xl leading-snug'}`}>
             {project.title}
           </h3>
 
@@ -63,7 +65,7 @@ export const ProjectCard = ({ project, variant = 'default', priority = false, })
                 : ''}
             </p>)}
 
-          <div className="inline-flex items-center gap-1.5 font-mono text-xs font-medium text-blue-600 dark:text-blue-400 opacity-80 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-300">
+          <div className="inline-flex items-center gap-1.5 font-mono text-xs font-medium text-[#101218] dark:text-[#F4F5F8] opacity-80 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-300">
             <span>Read case study</span>
             <ArrowRight className="w-3.5 h-3.5" aria-hidden="true"/>
           </div>

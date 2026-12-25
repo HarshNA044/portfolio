@@ -8,6 +8,7 @@ import { INITIAL_PORTFOLIO_DATA } from './data/initialData';
 import { getAllProjectPosts } from './data/projects';
 import { api } from './services/api';
 import { useTheme } from './hooks/useTheme';
+import { resolveHomeSectionOrder } from './utils/sectionOrder';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { Navbar } from './components/common/Navbar';
 import { HeroSection } from './components/sections/HeroSection';
@@ -40,7 +41,10 @@ const PortfolioShell = ({ portfolioData, isLoadingPortfolio, isDark, onToggleThe
         });
         return Math.max(unique.size, 12);
     }, [allProjects, portfolioData.skills]);
-    const activeResume = portfolioData.resumes?.find((r) => r.isActive) || null;
+    const activeResume =
+        portfolioData.resumes?.find((r) => r.isActive) ||
+        portfolioData.resumes?.[0] ||
+        null;
     const activeResumeUrl = activeResume?.fileUrl ||
         portfolioData.resume?.pdfUrl ||
         '/api/resume/download-active';
@@ -67,6 +71,25 @@ const PortfolioShell = ({ portfolioData, isLoadingPortfolio, isDark, onToggleThe
             metaDesc.setAttribute('content', portfolioData.settings.seoDescription.trim());
         }
     }, [portfolioData.settings?.seoTitle, portfolioData.settings?.seoDescription]);
+    const homeSectionOrder = useMemo(() => resolveHomeSectionOrder(portfolioData.settings), [portfolioData.settings]);
+    const renderHomeSection = (key) => {
+        switch (key) {
+            case 'hero':
+                return showHero ? (<HeroSection key="hero" profile={portfolioData.profile} activeResume={activeResume} activeResumeUrl={activeResumeUrl} techCount={techCount}/>) : null;
+            case 'projects':
+                return showProjects ? (<ProjectsSection key="projects" projects={allProjects} isLoading={isLoadingPortfolio}/>) : null;
+            case 'skills':
+                return showSkills ? (<SkillsSection key="skills" skills={portfolioData.skills} skillCategories={portfolioData.skillCategories} isLoading={isLoadingPortfolio}/>) : null;
+            case 'achievements':
+                return showAchievements ? (<AchievementsSection key="achievements" achievements={portfolioData.achievements} isLoading={isLoadingPortfolio}/>) : null;
+            case 'certifications':
+                return showCertifications ? (<CertificationsSection key="certifications" certifications={portfolioData.certifications} isLoading={isLoadingPortfolio}/>) : null;
+            case 'about':
+                return showAbout ? (<AboutSection key="about" profile={portfolioData.profile} experience={portfolioData.experience} education={portfolioData.education} showGitHubActivity={showGitHub}/>) : null;
+            default:
+                return null;
+        }
+    };
     return (<div className="min-h-screen flex flex-col bg-[#FAFAFA] dark:bg-[#0A0A0B] text-[#111113] dark:text-[#F4F4F5] transition-colors duration-200">
       <ScrollToTopOnRouteChange />
 
@@ -76,14 +99,7 @@ const PortfolioShell = ({ portfolioData, isLoadingPortfolio, isDark, onToggleThe
         <AnimatePresence mode="wait">
           <motion.div key={location.pathname} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}>
             <Routes location={location}>
-              <Route path="/" element={<>
-                    {showHero && (<HeroSection profile={portfolioData.profile} activeResume={activeResume} activeResumeUrl={activeResumeUrl} techCount={techCount}/>)}
-                    {showProjects && (<ProjectsSection projects={allProjects} isLoading={isLoadingPortfolio}/>)}
-                    {showSkills && (<SkillsSection skills={portfolioData.skills} skillCategories={portfolioData.skillCategories} isLoading={isLoadingPortfolio}/>)}
-                    {showAchievements && (<AchievementsSection achievements={portfolioData.achievements} isLoading={isLoadingPortfolio}/>)}
-                    {showCertifications && (<CertificationsSection certifications={portfolioData.certifications} isLoading={isLoadingPortfolio}/>)}
-                    {showAbout && (<AboutSection profile={portfolioData.profile} experience={portfolioData.experience} education={portfolioData.education} showGitHubActivity={showGitHub}/>)}
-                  </>}/>
+              <Route path="/" element={<>{homeSectionOrder.map((key) => renderHomeSection(key))}</>}/>
               <Route path="/projects" element={<ProjectsPage projects={allProjects} isLoading={isLoadingPortfolio}/>}/>
               <Route path="/projects/:slug" element={<ProjectDetailPage allProjects={allProjects} isLoading={isLoadingPortfolio}/>}/>
               <Route path="*" element={<Navigate to="/" replace/>}/>
@@ -157,7 +173,7 @@ export function App() {
         <HashRouter>
           <PortfolioShell portfolioData={portfolioData} isLoadingPortfolio={isLoadingPortfolio} isDark={isDark} onToggleTheme={toggleTheme} onOpenAdmin={handleOpenAdmin}/>
 
-          <AdminAuthModal isOpen={isAuthModalOpen} onClose={() => setIsAuthModalOpen(false)} onAuthenticated={handleAdminAuthenticated}/>
+          <AdminAuthModal isOpen={isAuthModalOpen} onClose={() => setIsAuthModalOpen(false)} onAuthenticated={handleAdminAuthenticated} portfolioName={portfolioData.settings?.portfolioName?.trim() || portfolioData.profile?.name?.trim() || 'Harsh'} isDark={isDark} onToggleTheme={toggleTheme}/>
         </HashRouter>
       </MotionConfig>
     </ErrorBoundary>);

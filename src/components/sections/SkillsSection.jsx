@@ -161,14 +161,14 @@ export const SkillsSection = ({ skills = [], skillCategories = [] }) => {
     return (
         <section
             id="skills"
-            className="py-20 sm:py-28 bg-[#FAFAFA] dark:bg-[#0A0A0B] border-b border-zinc-200 dark:border-zinc-800"
+            className="py-10 sm:py-14 bg-[#FAFAFA] dark:bg-[#0A0A0B]"
         >
             <div className="max-w-[1200px] mx-auto px-5 sm:px-8">
                 <SectionHead>
                     Skills
                 </SectionHead>
 
-                <div className="divide-y divide-zinc-200 dark:divide-zinc-800 border-b border-zinc-200 dark:border-zinc-800">
+                <div className="divide-y divide-zinc-200 dark:divide-zinc-800">
                     {GROUP_ORDER.map((categoryKey, catIdx) => {
                         const items = grouped[categoryKey];
                         if (!items || items.length === 0)
@@ -184,7 +184,7 @@ export const SkillsSection = ({ skills = [], skillCategories = [] }) => {
                                     delay: catIdx * 0.05,
                                     ease: EASE_OUT,
                                 }}
-                                className="py-7 grid grid-cols-1 md:grid-cols-12 gap-4 md:gap-8 items-start"
+                                className="py-5 grid grid-cols-1 md:grid-cols-12 gap-4 md:gap-8 items-start"
                             >
                                 <div className="md:col-span-3 flex items-baseline justify-between md:justify-start gap-3">
                                     <h3 className="font-display text-base font-semibold text-[#111113] dark:text-[#F4F4F5]">

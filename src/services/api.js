@@ -261,15 +261,8 @@ export const api = {
             }
             return { success: false, error: data.error || 'Authentication failed' };
         }
-        catch (err) {
-            // Offline / fallback password check if needed
-            const customPw = localStorage.getItem('portfolio_admin_custom_pw');
-            if (password === 'admin123' || (customPw && password === customPw)) {
-                const dummyToken = 'local_token_' + Date.now();
-                sessionStorage.setItem(AUTH_TOKEN_KEY, dummyToken);
-                return { success: true, token: dummyToken };
-            }
-            return { success: false, error: 'Incorrect password. Default is admin123' };
+        catch {
+            return { success: false, error: 'Unable to reach the authentication server. Please try again.' };
         }
     },
     async verifyAuth() {
@@ -283,13 +276,13 @@ export const api = {
                 body: JSON.stringify({ token })
             });
             const { data, isJson } = await parseJsonResponse(res);
-            if (!isJson) {
-                return true;
+            if (!res.ok || !isJson) {
+                return false;
             }
             return Boolean(data.valid);
         }
         catch {
-            return true; // allow active session if server temporarily unresponsive
+            return false;
         }
     },
     logout() {
@@ -1051,16 +1044,15 @@ export const api = {
     // Password change & Portfolio reset
     async changePassword(password) {
         try {
-            localStorage.setItem('portfolio_admin_custom_pw', password);
-            await fetch('/api/admin/change-password', {
+            const res = await fetch('/api/admin/change-password', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ password })
             });
-            return true;
+            return res.ok;
         }
         catch {
-            return true;
+            return false;
         }
     },
     async resetPortfolio() {

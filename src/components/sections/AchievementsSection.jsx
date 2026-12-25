@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { ArrowUpRight, ChevronDown, ChevronUp } from 'lucide-react';
 import { motion } from 'motion/react';
 import { SectionHead } from '../common/SectionHead';
+import { formatExactDate, normalizeExternalUrl } from '../../utils/formatDate';
 
 const EASE_OUT = [0.22, 1, 0.36, 1];
 
@@ -30,10 +31,10 @@ export const AchievementsSection = ({ achievements = [], isLoading = false }) =>
                 _key: item.id || `ach-${idx}`,
                 title: item.title.trim(),
                 organization: (item.organization || '').trim(),
-                date: (item.date || '').trim(),
+                date: formatExactDate((item.date || '').trim()),
                 positionOrResult: (item.positionOrResult || '').trim(),
                 description: (item.description || '').trim(),
-                externalUrl: (item.externalUrl || '').trim(),
+                externalUrl: normalizeExternalUrl((item.externalUrl || '').trim()),
             }))
             .sort((a, b) => {
                 const ao = typeof a.order === 'number' ? a.order : 999;
@@ -60,7 +61,7 @@ export const AchievementsSection = ({ achievements = [], isLoading = false }) =>
     return (
         <section
             id="achievements"
-            className="py-20 sm:py-28 bg-[#FAFAFA] dark:bg-[#0A0A0B] border-b border-zinc-200 dark:border-zinc-800"
+            className="py-10 sm:py-14 bg-[#FAFAFA] dark:bg-[#0A0A0B]"
         >
             <div className="max-w-[1200px] mx-auto px-5 sm:px-8">
                 <SectionHead>
@@ -68,9 +69,9 @@ export const AchievementsSection = ({ achievements = [], isLoading = false }) =>
                 </SectionHead>
 
                 {isLoading && normalized.length === 0 ? (
-                    <div className="divide-y divide-zinc-200 dark:divide-zinc-800 border-b border-zinc-200 dark:border-zinc-800">
+                    <div className="divide-y divide-zinc-200 dark:divide-zinc-800">
                         {[0, 1].map((i) => (
-                            <div key={i} className="py-8 grid grid-cols-1 md:grid-cols-12 gap-4 animate-pulse">
+                            <div key={i} className="py-5 grid grid-cols-1 md:grid-cols-12 gap-4 animate-pulse">
                                 <div className="md:col-span-3 h-4 w-24 rounded bg-zinc-200 dark:bg-zinc-800" />
                                 <div className="md:col-span-9 space-y-3">
                                     <div className="h-5 w-2/3 rounded bg-zinc-200 dark:bg-zinc-800" />
@@ -80,7 +81,7 @@ export const AchievementsSection = ({ achievements = [], isLoading = false }) =>
                         ))}
                     </div>
                 ) : (
-                    <ol className="divide-y divide-zinc-200 dark:divide-zinc-800 border-b border-zinc-200 dark:border-zinc-800">
+                    <ol className="divide-y divide-zinc-200 dark:divide-zinc-800">
                         {normalized.map((item, idx) => {
                             const isLong = item.description.length > 200;
                             const isExpanded = expandedIds.has(item._key);
@@ -96,7 +97,7 @@ export const AchievementsSection = ({ achievements = [], isLoading = false }) =>
                                     whileInView={{ opacity: 1, y: 0 }}
                                     viewport={{ once: true, amount: 0.2 }}
                                     transition={{ duration: 0.28, delay: Math.min(idx * 0.04, 0.16), ease: EASE_OUT }}
-                                    className="py-8 grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-8 items-start"
+                                    className="py-5 grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-8 items-start"
                                 >
                                     <div className="md:col-span-3 flex items-center md:flex-col md:items-start gap-3 md:gap-1 font-mono text-xs text-zinc-500 dark:text-zinc-400 tabular-nums">
                                         <span>{formatIndex(idx)}</span>
@@ -114,7 +115,7 @@ export const AchievementsSection = ({ achievements = [], isLoading = false }) =>
                                                     href={item.externalUrl}
                                                     target="_blank"
                                                     rel="noopener noreferrer"
-                                                    className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline underline-offset-4 whitespace-nowrap shrink-0"
+                                                    className="inline-flex items-center gap-1 text-xs font-medium text-[#111113] dark:text-[#F4F4F5] hover:underline underline-offset-4 whitespace-nowrap shrink-0"
                                                 >
                                                     <span>View link</span>
                                                     <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -131,7 +132,7 @@ export const AchievementsSection = ({ achievements = [], isLoading = false }) =>
                                                                 ·
                                                             </span>
                                                         )}
-                                                        <span className={pIdx === 0 && item.positionOrResult ? 'text-blue-600 dark:text-blue-400 font-medium' : ''}>
+                                                        <span className={pIdx === 0 && item.positionOrResult ? 'text-[#111113] dark:text-[#F4F4F5] font-medium' : ''}>
                                                             {part}
                                                         </span>
                                                     </React.Fragment>
@@ -149,7 +150,7 @@ export const AchievementsSection = ({ achievements = [], isLoading = false }) =>
                                             <button
                                                 type="button"
                                                 onClick={() => toggleExpand(item._key)}
-                                                className="inline-flex items-center gap-1 text-xs font-medium text-[#111113] dark:text-[#F4F4F5] hover:text-blue-600 dark:hover:text-blue-400 transition-colors cursor-pointer pt-1"
+                                                className="inline-flex items-center gap-1 text-xs font-medium text-[#111113] dark:text-[#F4F4F5] hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors cursor-pointer pt-1"
                                             >
                                                 <span>{isExpanded ? 'Show less' : 'Read more'}</span>
                                                 {isExpanded ? (

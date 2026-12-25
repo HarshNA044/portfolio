@@ -22,12 +22,27 @@ export const AdminResumeTab = ({ data, onChange, onCommit, }) => {
         try {
             const res = await api.uploadMedia(file, 'resume', file.name);
             if (res.success && res.media) {
+                let fileDataUrl;
+                if (file.type === 'application/pdf' && file.size <= 450 * 1024) {
+                    try {
+                        fileDataUrl = await new Promise((resolve, reject) => {
+                            const reader = new FileReader();
+                            reader.onload = () => resolve(String(reader.result || ''));
+                            reader.onerror = () => reject(reader.error);
+                            reader.readAsDataURL(file);
+                        });
+                    }
+                    catch {
+                        fileDataUrl = undefined;
+                    }
+                }
                 const version = {
                     id: `res-${Date.now()}`,
                     fileName: file.name,
                     fileSize: file.size,
                     uploadedAt: new Date().toISOString(),
                     fileUrl: res.media.url,
+                    ...(fileDataUrl ? { fileDataUrl } : {}),
                     isActive: true,
                 };
                 onChange((prev) => ({
@@ -132,6 +147,14 @@ export const AdminResumeTab = ({ data, onChange, onCommit, }) => {
                             { ...parsedMeta.resumeVersion, isActive: true },
                             ...(mergedData.resumes || []).map((r) => ({ ...r, isActive: false })),
                         ],
+                        resume: {
+                            pdfUrl: parsedMeta.resumeVersion.fileUrl,
+                            lastUpdated: new Date().toLocaleDateString('en-US', {
+                                month: 'short',
+                                year: 'numeric',
+                            }),
+                            fileSize: `${Math.max(1, Math.round((parsedMeta.resumeVersion.fileSize || 0) / 1024))} KB`,
+                        },
                     }
                     : mergedData;
                 await onCommit(withResume);

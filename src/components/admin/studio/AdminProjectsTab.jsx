@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Plus, Trash2, ArrowUp, ArrowDown, Star, ExternalLink, Github, Loader2, ChevronDown, ChevronUp, Code2, AlignLeft, List as ListIcon, Image as ImageIcon, Heading2, X, ArrowLeft, Download, } from 'lucide-react';
 import { api } from '../../../services/api';
 import { getProjectSlug } from '../../../utils/projectSlug';
+import { formatExactDate, getTodayIsoDate, resolveProjectDisplayDate, toIsoDateString } from '../../../utils/formatDate';
 import { SectionCard, Field, TextInput, TextArea, Select, Toggle, ImageUploader, TabHeader, PrimaryButton, SecondaryButton, } from './ui';
 const slugify = (val) => val
     .toLowerCase()
@@ -58,10 +59,8 @@ export const AdminProjectsTab = ({ data, onChange }) => {
             technologies: ['React', 'TypeScript'],
             features: [],
             status: 'Completed',
-            displayDate: new Date().toLocaleDateString('en-US', {
-                month: 'long',
-                year: 'numeric',
-            }),
+            date: getTodayIsoDate(),
+            displayDate: formatExactDate(getTodayIsoDate()),
             readingTime: '4 min read',
             role: 'Solo Developer',
             featured: false,
@@ -168,10 +167,8 @@ export const AdminProjectsTab = ({ data, onChange }) => {
             demoUrl: normalizedDemo || '',
             features: Array.isArray(rawProj.features) ? rawProj.features : [],
             status: 'Completed',
-            displayDate: new Date().toLocaleDateString('en-US', {
-                month: 'long',
-                year: 'numeric',
-            }),
+            date: getTodayIsoDate(),
+            displayDate: formatExactDate(getTodayIsoDate()),
             readingTime: existingSections.length > 1 ? '4 min read' : '3 min read',
             role: 'Creator',
             featured: false,
@@ -378,8 +375,22 @@ export const AdminProjectsTab = ({ data, onChange }) => {
             <Field label="Short Description" className="lg:col-span-3">
               <TextArea rows={2} value={editingProject.shortDescription || ''} onChange={(e) => updateProject(editingProject.id, { shortDescription: e.target.value })}/>
             </Field>
+            <Field label="Exact Date" hint="Shown on project cards and case studies.">
+              <input
+                type="date"
+                value={toIsoDateString(editingProject.date || editingProject.endDate || editingProject.startDate || editingProject.displayDate)}
+                onChange={(e) => {
+                  const iso = e.target.value;
+                  updateProject(editingProject.id, {
+                    date: iso,
+                    displayDate: iso ? formatExactDate(iso) : '',
+                  });
+                }}
+                className="w-full rounded-xl border border-zinc-200/90 dark:border-zinc-800/90 bg-white dark:bg-[#141722] px-3.5 py-2 text-[13.5px] text-[#101218] dark:text-[#F4F5F8] focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 transition-colors"
+              />
+            </Field>
             <Field label="Display Date">
-              <TextInput value={editingProject.displayDate || ''} onChange={(e) => updateProject(editingProject.id, { displayDate: e.target.value })} placeholder="February 2026"/>
+              <TextInput value={editingProject.displayDate || ''} onChange={(e) => updateProject(editingProject.id, { displayDate: e.target.value })} placeholder="February 14, 2026"/>
             </Field>
             <Field label="Reading Time">
               <TextInput value={editingProject.readingTime || ''} onChange={(e) => updateProject(editingProject.id, { readingTime: e.target.value })} placeholder="5 min read"/>
@@ -698,7 +709,7 @@ export const AdminProjectsTab = ({ data, onChange }) => {
           {cmsProjects.map((project, cmsIndex) => {
                 const slug = project.slug || getProjectSlug(project);
                 const sectionsCount = project.sections?.length || 0;
-                const dateLabel = project.displayDate || project.startDate || '';
+                const dateLabel = resolveProjectDisplayDate(project);
                 return (<div key={project.id} className="rounded-2xl border border-zinc-200/90 dark:border-zinc-800/90 bg-white dark:bg-[#101219] overflow-hidden flex flex-col hover:border-blue-500/40 transition-colors">
                 <div className="aspect-video bg-zinc-100 dark:bg-[#141722] relative overflow-hidden">
                   {project.thumbnailUrl ? (<img src={project.thumbnailUrl} alt={project.coverAlt || project.title} className="w-full h-full object-cover"/>) : (<div className="w-full h-full flex items-center justify-center text-zinc-400 dark:text-zinc-600">

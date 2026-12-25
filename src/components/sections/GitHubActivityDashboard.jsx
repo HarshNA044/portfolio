@@ -231,22 +231,19 @@ export const GitHubActivityDashboard = ({ profile, embedded = false, }) => {
         {/* Header */}
         <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-zinc-200 dark:border-zinc-800">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/25 flex items-center justify-center text-blue-600 dark:text-blue-400 shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 flex items-center justify-center text-zinc-700 dark:text-zinc-300 shrink-0">
               <Github className="w-4 h-4"/>
             </div>
             <div className="flex items-baseline gap-2.5 flex-wrap">
               <span className="text-base font-bold text-zinc-900 dark:text-zinc-100 tracking-tight font-display">
                 GitHub Activity
               </span>
-              <span className="text-xs font-mono text-blue-600 dark:text-blue-400">
-                @{username}
-              </span>
             </div>
           </div>
 
-          <a href={data?.user?.htmlUrl || `https://github.com/${username}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-zinc-50 dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 border border-zinc-200 dark:border-zinc-800 hover:border-blue-500/50 dark:hover:border-blue-500/50 text-zinc-800 dark:text-zinc-200 text-xs font-medium transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
-            <span>Profile</span>
-            <ExternalLink className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0"/>
+          <a href={data?.user?.htmlUrl || `https://github.com/${username}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-zinc-50 dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 border border-zinc-200 dark:border-zinc-800 hover:border-zinc-400 dark:hover:border-zinc-600 text-zinc-800 dark:text-zinc-200 text-xs font-medium transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
+            <span>@{data?.user?.login || username}</span>
+            <ExternalLink className="w-3.5 h-3.5 text-zinc-500 dark:text-zinc-400 shrink-0"/>
           </a>
         </div>
 
@@ -265,7 +262,7 @@ export const GitHubActivityDashboard = ({ profile, embedded = false, }) => {
         {/* Error State */}
         {error && !data && (<div className="py-6 flex items-center justify-between gap-3 text-xs">
             <div className="flex items-center gap-2 text-zinc-600 dark:text-zinc-300">
-              <AlertCircle className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0"/>
+              <AlertCircle className="w-4 h-4 text-zinc-600 dark:text-zinc-400 shrink-0"/>
               <span>{error}</span>
             </div>
             <button type="button" onClick={() => loadActivity(username)} className="px-3 py-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:border-blue-500 text-zinc-900 dark:text-zinc-100 font-medium transition-colors cursor-pointer">
@@ -278,7 +275,7 @@ export const GitHubActivityDashboard = ({ profile, embedded = false, }) => {
             {/* 4 Metric Tiles */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <div className="p-3 rounded-xl bg-zinc-50 dark:bg-zinc-950/60 border border-zinc-200 dark:border-zinc-800 flex items-center gap-3">
-                <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                <div className="w-8 h-8 rounded-lg bg-zinc-200/70 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 flex items-center justify-center shrink-0">
                   <Flame className="w-4 h-4"/>
                 </div>
                 <div className="min-w-0">
@@ -341,7 +338,7 @@ export const GitHubActivityDashboard = ({ profile, embedded = false, }) => {
                     Language Distribution
                   </span>
                   <span className="text-zinc-500 dark:text-zinc-400 font-mono text-[11px]">
-                    {hoveredLanguage ? (<span className="text-blue-600 dark:text-blue-400 font-semibold">
+                    {hoveredLanguage ? (<span className="text-zinc-900 dark:text-zinc-100 font-semibold">
                         {hoveredLanguage.name}: {hoveredLanguage.percentage}% ({hoveredLanguage.count} repo{hoveredLanguage.count === 1 ? '' : 's'})
                       </span>) : (<span>
                         Top: <strong className="text-zinc-900 dark:text-zinc-100">{data.stats.topLanguage || topLanguages[0].name}</strong>
@@ -399,7 +396,7 @@ export const GitHubActivityDashboard = ({ profile, embedded = false, }) => {
               </div>
 
               <div className="text-[11px] font-mono text-zinc-500 dark:text-zinc-400 truncate">
-                {hoveredDay ? (<span className="text-blue-600 dark:text-blue-400 font-semibold">
+                {hoveredDay ? (<span className="text-zinc-900 dark:text-zinc-100 font-semibold">
                     {hoveredDay.count} contribution{hoveredDay.count === 1 ? '' : 's'} on {formatDateDisplay(hoveredDay.date)}
                   </span>) : heatmapView === 'current-month' ? (<span>
                     {currentMonthInfo.monthName}: <strong className="text-zinc-900 dark:text-zinc-100">{currentMonthInfo.totalCount}</strong> contributions · {currentMonthInfo.activeDays} active day{currentMonthInfo.activeDays === 1 ? '' : 's'}
@@ -434,7 +431,7 @@ export const GitHubActivityDashboard = ({ profile, embedded = false, }) => {
                                     ? 'text-white dark:text-zinc-950 font-bold'
                                     : day.level >= 2
                                         ? 'text-white font-semibold'
-                                        : 'text-zinc-900 dark:text-blue-200 font-semibold'
+                                        : 'text-zinc-900 dark:text-zinc-100 font-semibold'
                                 : 'text-zinc-500 dark:text-zinc-400'}`}>
                                 {parseInt(dayNumber, 10)}
                               </span>

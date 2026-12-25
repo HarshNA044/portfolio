@@ -6,11 +6,8 @@ import { getProjectBySlug } from '../../data/projects';
 import { SkeletonImage, ProjectDetailSkeleton } from '../common/Skeleton';
 import { CodeBlock } from '../common/CodeBlock';
 import { ImageLightbox } from '../common/ImageLightbox';
-const formatUrl = (val) => {
-    if (!val)
-        return '';
-    return /^https?:\/\//i.test(val) ? val : `https://${val}`;
-};
+import { normalizeExternalUrl, resolveProjectDisplayDate } from '../../utils/formatDate';
+const formatUrl = normalizeExternalUrl;
 const EASE_OUT = [0.16, 1, 0.3, 1];
 export const ProjectDetailPage = ({ allProjects = [], isLoading = false, }) => {
     const { slug = '' } = useParams();
@@ -145,9 +142,9 @@ export const ProjectDetailPage = ({ allProjects = [], isLoading = false, }) => {
               {block.text}
             </p>);
             case 'list':
-                return block.ordered ? (<ol key={idx} className="list-decimal pl-5 space-y-2.5 text-[16.5px] leading-[1.78] text-zinc-700 dark:text-zinc-300 marker:font-mono marker:text-blue-600 dark:marker:text-blue-400">
+                return block.ordered ? (<ol key={idx} className="list-decimal pl-5 space-y-2.5 text-[16.5px] leading-[1.78] text-zinc-700 dark:text-zinc-300 marker:font-mono marker:text-zinc-500 dark:marker:text-zinc-400">
               {block.items.map((item, iIdx) => (<li key={iIdx}>{item}</li>))}
-            </ol>) : (<ul key={idx} className="list-disc pl-5 space-y-2.5 text-[16.5px] leading-[1.78] text-zinc-700 dark:text-zinc-300 marker:text-blue-600 dark:marker:text-blue-400">
+            </ol>) : (<ul key={idx} className="list-disc pl-5 space-y-2.5 text-[16.5px] leading-[1.78] text-zinc-700 dark:text-zinc-300 marker:text-zinc-400 dark:marker:text-zinc-500">
               {block.items.map((item, iIdx) => (<li key={iIdx}>{item}</li>))}
             </ul>);
             case 'image':
@@ -198,18 +195,15 @@ export const ProjectDetailPage = ({ allProjects = [], isLoading = false, }) => {
 
             {/* Bottom Title Block */}
             <motion.header initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, ease: EASE_OUT }} className="max-w-3xl space-y-3.5 pb-2">
-              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono text-xs sm:text-[13px] text-blue-300 dark:text-blue-400">
-                <span>{project.displayDate}</span>
-                <span aria-hidden="true" className="text-zinc-400 dark:text-zinc-500">
-                  ·
-                </span>
-                <span>{project.readingTime}</span>
-                {project.role && (<>
-                    <span aria-hidden="true" className="text-zinc-400 dark:text-zinc-500">
-                      ·
-                    </span>
-                    <span>{project.role}</span>
-                  </>)}
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono text-xs sm:text-[13px] text-zinc-200 dark:text-zinc-300 tabular-nums">
+                {[resolveProjectDisplayDate(project), project.readingTime, project.role]
+                    .filter(Boolean)
+                    .map((meta, idx) => (<React.Fragment key={`${meta}-${idx}`}>
+                      {idx > 0 && (<span aria-hidden="true" className="text-zinc-400 dark:text-zinc-500">
+                          ·
+                        </span>)}
+                      <span>{meta}</span>
+                    </React.Fragment>))}
               </div>
 
               <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl font-bold tracking-[-0.03em] leading-[1.06] text-balance text-white">
@@ -273,21 +267,21 @@ export const ProjectDetailPage = ({ allProjects = [], isLoading = false, }) => {
               {/* Previous / Next Project Pagination */}
               {(prevProject || nextProject) && (<nav aria-label="Previous and next projects" className="mt-16 pt-10 border-t border-zinc-200/90 dark:border-zinc-800/90 grid grid-cols-1 sm:grid-cols-2 gap-4">
                   {prevProject ? (<Link to={`/projects/${prevProject.slug}`} className="group rounded-2xl p-5 bg-white dark:bg-[#101219] border border-zinc-200/90 dark:border-zinc-800/90 hover:border-blue-500/50 transition-colors space-y-2 text-left">
-                      <span className="inline-flex items-center gap-1.5 font-mono text-xs text-zinc-500 dark:text-zinc-400 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
+                      <span className="inline-flex items-center gap-1.5 font-mono text-xs text-zinc-500 dark:text-zinc-400 group-hover:text-[#101218] dark:group-hover:text-[#F4F5F8] transition-colors">
                         <ArrowLeft className="w-3.5 h-3.5 group-hover:-translate-x-0.5 transition-transform"/>
                         <span>Previous project</span>
                       </span>
-                      <p className="font-display text-base font-bold text-[#101218] dark:text-[#F4F5F8] group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
+                      <p className="font-display text-base font-bold text-[#101218] dark:text-[#F4F5F8] group-hover:text-zinc-600 dark:group-hover:text-zinc-300 transition-colors">
                         {prevProject.title}
                       </p>
                     </Link>) : (<div className="hidden sm:block"/>)}
 
                   {nextProject && (<Link to={`/projects/${nextProject.slug}`} className="group rounded-2xl p-5 bg-white dark:bg-[#101219] border border-zinc-200/90 dark:border-zinc-800/90 hover:border-blue-500/50 transition-colors space-y-2 text-left sm:text-right">
-                      <span className="inline-flex items-center gap-1.5 font-mono text-xs text-zinc-500 dark:text-zinc-400 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
+                      <span className="inline-flex items-center gap-1.5 font-mono text-xs text-zinc-500 dark:text-zinc-400 group-hover:text-[#101218] dark:group-hover:text-[#F4F5F8] transition-colors">
                         <span>Next project</span>
                         <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform"/>
                       </span>
-                      <p className="font-display text-base font-bold text-[#101218] dark:text-[#F4F5F8] group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
+                      <p className="font-display text-base font-bold text-[#101218] dark:text-[#F4F5F8] group-hover:text-zinc-600 dark:group-hover:text-zinc-300 transition-colors">
                         {nextProject.title}
                       </p>
                     </Link>)}
@@ -335,7 +329,7 @@ export const ProjectDetailPage = ({ allProjects = [], isLoading = false, }) => {
                 const isActive = activeTocId === sec.id;
                 return (<li key={sec.id}>
                           <button type="button" onClick={() => scrollToSection(sec.id)} className={`w-full text-left px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${isActive
-                        ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400'
+                        ? 'bg-zinc-100 dark:bg-zinc-800/80 text-[#101218] dark:text-[#F4F5F8]'
                         : 'text-zinc-600 dark:text-zinc-400 hover:text-[#101218] dark:hover:text-[#F4F5F8] hover:bg-zinc-100/70 dark:hover:bg-zinc-800/40'}`}>
                             {sec.title}
                           </button>

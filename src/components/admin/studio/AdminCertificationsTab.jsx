@@ -1,6 +1,51 @@
-import React from 'react';
-import { Plus, Trash2, ArrowUp, ArrowDown, Award } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Plus, Trash2, ArrowUp, ArrowDown, Award, ExternalLink } from 'lucide-react';
 import { SectionCard, Field, TextInput, TextArea, TabHeader, PrimaryButton } from './ui';
+import { formatExactDate, getTodayIsoDate, normalizeExternalUrl, toIsoDateString } from '../../../utils/formatDate';
+
+const parseSkillsCsv = (raw) => String(raw || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+const formatSkillsCsv = (value) => {
+    if (Array.isArray(value)) {
+        return value.map((s) => String(s || '').trim()).filter(Boolean).join(', ');
+    }
+    return parseSkillsCsv(value).join(', ');
+};
+
+const SkillsCsvInput = ({ value, onChange, placeholder }) => {
+    const [draft, setDraft] = useState(() => formatSkillsCsv(value));
+    const isFocusedRef = useRef(false);
+
+    useEffect(() => {
+        if (!isFocusedRef.current) {
+            setDraft(formatSkillsCsv(value));
+        }
+    }, [value]);
+
+    return (
+        <TextInput
+            value={draft}
+            onFocus={() => {
+                isFocusedRef.current = true;
+            }}
+            onChange={(e) => {
+                const next = e.target.value;
+                setDraft(next);
+                onChange(parseSkillsCsv(next));
+            }}
+            onBlur={() => {
+                isFocusedRef.current = false;
+                const parsed = parseSkillsCsv(draft);
+                setDraft(parsed.join(', '));
+                onChange(parsed);
+            }}
+            placeholder={placeholder}
+        />
+    );
+};
 
 export const AdminCertificationsTab = ({ data, onChange }) => {
     const certifications = data.certifications || [];
@@ -10,7 +55,7 @@ export const AdminCertificationsTab = ({ data, onChange }) => {
             id: `cert-${Date.now()}`,
             name: 'New Certification',
             issuingOrganization: '',
-            issueDate: new Date().getFullYear().toString(),
+            issueDate: getTodayIsoDate(),
             credentialId: '',
             credentialUrl: '',
             description: '',
@@ -86,7 +131,8 @@ export const AdminCertificationsTab = ({ data, onChange }) => {
             ) : (
                 <div className="space-y-4">
                     {certifications.map((cert, idx) => {
-                        const meta = [cert.issuingOrganization, cert.issueDate].filter(Boolean).join(' · ');
+                        const meta = [cert.issuingOrganization, formatExactDate(cert.issueDate)].filter(Boolean).join(' · ');
+                        const certLink = normalizeExternalUrl(cert.credentialUrl);
                         return (
                             <SectionCard
                                 key={cert.id || `cert-${idx}`}
@@ -139,12 +185,25 @@ export const AdminCertificationsTab = ({ data, onChange }) => {
                                                 placeholder="Coursera, Udemy, Google Cloud..."
                                             />
                                         </Field>
-                                        <Field label="Issue Date">
-                                            <TextInput
-                                                value={cert.issueDate || ''}
-                                                onChange={(e) => updateCertification(cert.id, { issueDate: e.target.value })}
-                                                placeholder="Oct 2024"
-                                            />
+                                        <Field label="Issue Date (Exact Date)">
+                                            <div className="flex gap-2">
+                                                <input
+                                                    type="date"
+                                                    value={toIsoDateString(cert.issueDate)}
+                                                    onChange={(e) => {
+                                                        if (e.target.value) {
+                                                            updateCertification(cert.id, { issueDate: formatExactDate(e.target.value) });
+                                                        }
+                                                    }}
+                                                    aria-label="Pick exact certification issue date"
+                                                    className="w-[42px] shrink-0 rounded-xl border border-zinc-200/90 dark:border-zinc-800/90 bg-white dark:bg-[#141722] px-2 py-2 text-[12px] text-[#101218] dark:text-[#F4F5F8] focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 transition-colors cursor-pointer"
+                                                />
+                                                <TextInput
+                                                    value={cert.issueDate || ''}
+                                                    onChange={(e) => updateCertification(cert.id, { issueDate: e.target.value })}
+                                                    placeholder="October 18, 2024"
+                                                />
+                                            </div>
                                         </Field>
                                         <Field label="Credential ID (Optional)">
                                             <TextInput
@@ -153,24 +212,33 @@ export const AdminCertificationsTab = ({ data, onChange }) => {
                                                 placeholder="UC-RAG-2024"
                                             />
                                         </Field>
-                                        <Field label="Verification URL (Optional)">
-                                            <TextInput
-                                                value={cert.credentialUrl || ''}
-                                                onChange={(e) => updateCertification(cert.id, { credentialUrl: e.target.value })}
-                                                placeholder="https://..."
-                                            />
+                                        <Field label="Certification Link (URL)" hint="Shown as a certificate link icon below the title.">
+                                            <div className="flex gap-2">
+                                                <TextInput
+                                                    value={cert.credentialUrl || ''}
+                                                    onChange={(e) => updateCertification(cert.id, { credentialUrl: e.target.value })}
+                                                    placeholder="https://..."
+                                                />
+                                                {certLink && (
+                                                    <a
+                                                        href={certLink}
+                                                        target="_blank"
+                                                        rel="noopener noreferrer"
+                                                        title="Open certification link"
+                                                        aria-label={`Open ${cert.name || 'certification'} link`}
+                                                        className="inline-flex items-center justify-center px-2.5 rounded-xl border border-zinc-200/90 dark:border-zinc-800/90 bg-white dark:bg-[#141722] text-blue-600 dark:text-blue-400 hover:border-blue-500/60 transition-colors shrink-0"
+                                                    >
+                                                        <ExternalLink className="w-4 h-4" />
+                                                    </a>
+                                                )}
+                                            </div>
                                         </Field>
                                     </div>
 
                                     <Field label="Skills Covered" hint="Separate skills with commas.">
-                                        <TextInput
-                                            value={(cert.skills || []).join(', ')}
-                                            onChange={(e) => updateCertification(cert.id, {
-                                                skills: e.target.value
-                                                    .split(',')
-                                                    .map((s) => s.trim())
-                                                    .filter(Boolean),
-                                            })}
+                                        <SkillsCsvInput
+                                            value={cert.skills}
+                                            onChange={(skills) => updateCertification(cert.id, { skills })}
                                             placeholder="Prompt Engineering, Gemini, Generative AI"
                                         />
                                     </Field>

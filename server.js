@@ -1,6 +1,7 @@
 import express from 'express';
 import path from 'path';
 import fs from 'fs';
+import crypto from 'crypto';
 import { createServer as createViteServer } from 'vite';
 import { GoogleGenAI } from '@google/genai';
 import dotenv from 'dotenv';
@@ -34,9 +35,29 @@ function getGemini() {
     }
     return geminiClient;
 }
-// Admin Security Password
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'admin123';
+// Admin Security Password (configured exclusively via environment variable; never hardcoded)
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '';
 const activeSessions = new Set();
+const MEDIA_DIR_RESOLVED = path.resolve(MEDIA_DIR);
+function sanitizeFileExtension(rawName, fallback = '.bin') {
+    const ext = path.extname(String(rawName || '')).toLowerCase();
+    return /^\.[a-z0-9]{1,10}$/.test(ext) ? ext : fallback;
+}
+function resolveSafeMediaPath(fileName) {
+    const resolved = path.resolve(MEDIA_DIR_RESOLVED, path.basename(String(fileName || '')));
+    if (!resolved.startsWith(MEDIA_DIR_RESOLVED + path.sep)) {
+        return null;
+    }
+    return resolved;
+}
+function verifyAdminPassword(input) {
+    if (!ADMIN_PASSWORD || typeof input !== 'string' || !input) {
+        return false;
+    }
+    const a = crypto.createHash('sha256').update(input).digest();
+    const b = crypto.createHash('sha256').update(ADMIN_PASSWORD).digest();
+    return crypto.timingSafeEqual(a, b);
+}
 const PORTFOLIO_BACKUP_FILE = path.join(DATA_DIR, 'portfolio.backup.json');
 // Normalizes and synchronizes skills array and skillCategories groups while preserving custom logoUrls
 function normalizePortfolioSkills(data) {
@@ -228,8 +249,10 @@ const app = express();
 // Increase JSON limit to 50MB for PDF and image transfers
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ limit: '50mb', extended: true }));
-// Serve uploaded media files directly
-app.use('/media-files', express.static(MEDIA_DIR));
+// Serve uploaded media files directly (return 404 instead of SPA index.html when missing)
+app.use('/media-files', express.static(MEDIA_DIR), (req, res) => {
+    res.status(404).type('text/plain').send('File not found.');
+});
 app.use(express.static(path.join(process.cwd(), 'public')));
 // -------------------------------------------------------------
 // Public & Authentication Endpoints
@@ -240,12 +263,15 @@ app.get('/api/health', (req, res) => {
 });
 // Admin Login
 app.post('/api/admin/login', (req, res) => {
-    const { password } = req.body;
+    const { password } = req.body || {};
+    if (!ADMIN_PASSWORD) {
+        return res.status(403).json({ success: false, error: 'Password login is disabled. Sign in with Google or set ADMIN_PASSWORD on the server.' });
+    }
     if (!password) {
         return res.status(400).json({ success: false, error: 'Password is required' });
     }
-    if (password === ADMIN_PASSWORD) {
-        const token = 'admin_session_' + Date.now() + '_' + Math.random().toString(36).substring(2, 9);
+    if (verifyAdminPassword(password)) {
+        const token = crypto.randomBytes(32).toString('hex');
         activeSessions.add(token);
         return res.json({ success: true, token });
     }
@@ -357,11 +383,14 @@ app.post('/api/media/upload', (req, res) => {
     try {
         const matches = dataBase64.match(/^data:([^;]+);base64,(.+)$/);
         const buffer = matches ? Buffer.from(matches[2], 'base64') : Buffer.from(dataBase64, 'base64');
-        // Create sanitized unique filename
-        const ext = path.extname(fileName) || (fileType === 'pdf' ? '.pdf' : '.png');
-        const safeBaseName = path.basename(fileName, ext).replace(/[^a-zA-Z0-9_-]/g, '_');
+        // Create sanitized unique filename confined to MEDIA_DIR
+        const ext = sanitizeFileExtension(fileName, fileType === 'pdf' ? '.pdf' : '.png');
+        const safeBaseName = path.basename(fileName, path.extname(fileName)).replace(/[^a-zA-Z0-9_-]/g, '_');
         const uniqueFileName = `${Date.now()}_${safeBaseName}${ext}`;
-        const filePath = path.join(MEDIA_DIR, uniqueFileName);
+        const filePath = resolveSafeMediaPath(uniqueFileName);
+        if (!filePath) {
+            return res.status(400).json({ success: false, error: 'Invalid file name' });
+        }
         fs.writeFileSync(filePath, buffer);
         const mediaUrl = `/media-files/${uniqueFileName}`;
         const isImage = fileType !== 'pdf' && !fileName.toLowerCase().endsWith('.pdf');
@@ -385,19 +414,35 @@ app.post('/api/media/upload', (req, res) => {
 });
 // Download Active Resume
 app.get('/api/resume/download-active', (req, res) => {
+    const isInline = req.query.inline === '1' || req.query.inline === 'true';
+    const sendResume = (filePath, fileName) => {
+        const safeName = String(fileName || 'Resume.pdf').replace(/["\r\n]/g, '');
+        if (isInline) {
+            res.setHeader('Content-Type', 'application/pdf');
+            res.setHeader('Content-Disposition', `inline; filename="${safeName}"`);
+            return res.sendFile(filePath);
+        }
+        return res.download(filePath, safeName);
+    };
     const data = getPortfolioData();
     const activeResume = data?.resumes?.find((r) => r.isActive);
     if (activeResume?.fileUrl && activeResume.fileUrl.startsWith('/media-files/')) {
-        const filePath = path.join(DATA_DIR, 'media', path.basename(activeResume.fileUrl));
-        if (fs.existsSync(filePath)) {
-            return res.download(filePath, activeResume.fileName || 'Resume.pdf');
+        const filePath = resolveSafeMediaPath(activeResume.fileUrl);
+        if (filePath && fs.existsSync(filePath)) {
+            return sendResume(filePath, activeResume.fileName || 'Resume.pdf');
         }
     }
-    // Fallback: Check if there's any file in media directory with .pdf
-    const files = fs.readdirSync(MEDIA_DIR);
-    const pdfFile = files.find(f => f.endsWith('.pdf'));
-    if (pdfFile) {
-        return res.download(path.join(MEDIA_DIR, pdfFile), 'Resume.pdf');
+    // Fallback: Check the most recently modified .pdf in media directory
+    const pdfFiles = fs.readdirSync(MEDIA_DIR)
+        .filter((f) => f.toLowerCase().endsWith('.pdf'))
+        .map((f) => ({
+            name: f,
+            fullPath: path.join(MEDIA_DIR, f),
+            mtime: fs.statSync(path.join(MEDIA_DIR, f)).mtimeMs,
+        }))
+        .sort((a, b) => b.mtime - a.mtime);
+    if (pdfFiles.length > 0) {
+        return sendResume(pdfFiles[0].fullPath, activeResume?.fileName || pdfFiles[0].name);
     }
     res.status(404).send('No active resume PDF found.');
 });
@@ -867,11 +912,14 @@ app.post('/api/resume/upload-and-parse', async (req, res) => {
         // 1. Decode base64 to buffer
         const matches = fileBase64.match(/^data:([^;]+);base64,(.+)$/);
         const buffer = matches ? Buffer.from(matches[2], 'base64') : Buffer.from(fileBase64, 'base64');
-        // Save resume to media library
-        const ext = path.extname(fileName || 'resume.pdf') || '.pdf';
-        const safeBaseName = path.basename(fileName || 'resume', ext).replace(/[^a-zA-Z0-9_-]/g, '_');
+        // Save resume to media library (strictly confined to MEDIA_DIR)
+        const ext = sanitizeFileExtension(fileName || 'resume.pdf', '.pdf');
+        const safeBaseName = path.basename(fileName || 'resume', path.extname(fileName || 'resume.pdf')).replace(/[^a-zA-Z0-9_-]/g, '_');
         const uniqueFileName = `resume_${Date.now()}_${safeBaseName}${ext}`;
-        const filePath = path.join(MEDIA_DIR, uniqueFileName);
+        const filePath = resolveSafeMediaPath(uniqueFileName);
+        if (!filePath) {
+            return res.status(400).json({ success: false, error: 'Invalid resume file name' });
+        }
         fs.writeFileSync(filePath, buffer);
         const resumeFileUrl = `/media-files/${uniqueFileName}`;
         // 2. Extract plain text (and embedded PDF hyperlinks) from DOCX, PDF, or plain text
@@ -1092,6 +1140,10 @@ CRITICAL RULES:
             structuredData.achievements = addIds(structuredData.achievements, 'ach');
         if (structuredData.hackathons)
             structuredData.hackathons = addIds(structuredData.hackathons, 'hack');
+        const isPdfBuffer = lowerName.endsWith('.pdf') || (mimeType || '').includes('pdf');
+        const inlineDataUrl = isPdfBuffer && buffer.length <= 450 * 1024
+            ? `data:application/pdf;base64,${buffer.toString('base64')}`
+            : undefined;
         // Create a new Resume Version object
         const newResumeVersion = {
             id: `res-${Date.now()}`,
@@ -1099,6 +1151,7 @@ CRITICAL RULES:
             fileSize: buffer.length,
             uploadedAt: new Date().toISOString(),
             fileUrl: resumeFileUrl,
+            ...(inlineDataUrl ? { fileDataUrl: inlineDataUrl } : {}),
             isActive: false, // will become active upon explicit publish
             parsedSummary: `Extracted ${structuredData.skills?.length || 0} skills, ${structuredData.projects?.length || 0} projects, ${structuredData.achievements?.length || 0} achievements, ${structuredData.experience?.length || 0} experiences, ${structuredData.education?.length || 0} education entries.`
         };

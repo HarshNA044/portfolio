@@ -1,8 +1,9 @@
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Download, Github, Linkedin, Mail } from 'lucide-react';
 import { motion } from 'motion/react';
 import { HeroWaveBackground } from './HeroWaveBackground';
+import { ResumePreviewModal } from '../common/ResumePreviewModal';
 
 const normalizeUrl = (value) => {
     if (!value)
@@ -18,6 +19,7 @@ export const HeroSection = ({
     activeResumeUrl = '/api/resume/download-active',
 }) => {
     const heroRef = useRef(null);
+    const [resumeOpen, setResumeOpen] = useState(false);
 
     const github = normalizeUrl(
         profile.socials?.github ||
@@ -34,14 +36,11 @@ export const HeroSection = ({
         'I design and ship full-stack web applications, developer tooling, and practical AI systems with a focus on speed, clarity, and reliable engineering.';
     const email = profile.email || 'harshna63@gmail.com';
 
+    const targetResumeUrl = activeResume?.fileUrl || activeResumeUrl;
+    const resumeFileName = activeResume?.fileName || 'Harsh_Resume.pdf';
+
     const handleDownloadResume = () => {
-        const targetUrl = activeResume?.fileUrl || activeResumeUrl;
-        const a = document.createElement('a');
-        a.href = targetUrl;
-        a.download = activeResume?.fileName || 'Harsh_Resume.pdf';
-        a.target = '_blank';
-        a.rel = 'noopener noreferrer';
-        a.click();
+        setResumeOpen(true);
     };
 
     return (
@@ -49,13 +48,13 @@ export const HeroSection = ({
             ref={heroRef}
             id="home"
             style={{ touchAction: 'pan-y' }}
-            className="relative overflow-hidden bg-[#FAFAFA] dark:bg-[#0A0A0B] text-[#111113] dark:text-[#F4F4F5] border-b border-zinc-200 dark:border-zinc-800 min-h-[min(calc(100svh-4rem),860px)] flex items-center justify-center"
+            className="relative overflow-hidden bg-[#FAFAFA] dark:bg-[#0A0A0B] text-[#111113] dark:text-[#F4F4F5] min-h-[min(calc(100svh-4rem),700px)] flex items-center justify-center"
         >
             {/* Interactive HTML Canvas Animated Wave Background */}
             <HeroWaveBackground containerRef={heroRef} />
 
             {/* Centered Editorial Hero Content */}
-            <div className="relative z-10 w-full max-w-[1120px] mx-auto px-5 sm:px-8 py-20 sm:py-28 flex flex-col items-center text-center">
+            <div className="relative z-10 w-full max-w-[1120px] mx-auto px-5 sm:px-8 py-12 sm:py-16 flex flex-col items-center text-center">
                 <div className="flex flex-col items-center space-y-7 sm:space-y-8">
                     <h1
                         style={{ fontSize: 'clamp(40px, 7.5vw, 88px)' }}
@@ -174,14 +173,23 @@ export const HeroSection = ({
                         )}
                         <a
                             href={`mailto:${email}`}
-                            className="inline-flex items-center gap-1.5 font-mono text-xs sm:text-[13px] hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+                            aria-label="Email"
+                            className="inline-flex items-center gap-1.5 hover:text-[#111113] dark:hover:text-[#F4F4F5] transition-colors"
                         >
                             <Mail className="w-4 h-4" aria-hidden="true" />
-                            <span>{email}</span>
+                            <span>Email</span>
                         </a>
                     </motion.div>
                 </div>
             </div>
+
+            <ResumePreviewModal
+                isOpen={resumeOpen}
+                onClose={() => setResumeOpen(false)}
+                resumeUrl={targetResumeUrl}
+                fallbackDataUrl={activeResume?.fileDataUrl || ''}
+                fileName={resumeFileName}
+            />
         </section>
     );
 };

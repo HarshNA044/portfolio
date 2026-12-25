@@ -45,15 +45,9 @@ export const ProjectsPage = ({ projects = [], isLoading = false, }) => {
       <div className="relative max-w-[1200px] mx-auto px-5 sm:px-8 space-y-10">
         {/* Page Header */}
         <header className="space-y-3 pb-8 border-b border-zinc-200/90 dark:border-zinc-800/90">
-          <p className="font-mono text-xs font-medium text-blue-600 dark:text-blue-400">
-            Archive
-          </p>
           <h1 className="font-display text-4xl sm:text-5xl font-bold tracking-tight text-balance text-[#101218] dark:text-[#F4F5F8]">
             Projects
           </h1>
-          <p className="text-base text-zinc-600 dark:text-zinc-400 max-w-2xl leading-relaxed">
-            Case studies and engineering write-ups covering full-stack web apps, developer tools, and applied AI systems. Select any card to read the full post.
-          </p>
         </header>
 
         {/* Search, Filter Chips & Result Counter */}
@@ -72,7 +66,7 @@ export const ProjectsPage = ({ projects = [], isLoading = false, }) => {
                 Showing {filteredProjects.length} of {projects.length}{' '}
                 {projects.length === 1 ? 'project' : 'projects'}
               </span>
-              {hasActiveFilters && (<button type="button" onClick={resetFilters} className="text-blue-600 dark:text-blue-400 hover:underline underline-offset-4 transition-colors">
+              {hasActiveFilters && (<button type="button" onClick={resetFilters} className="text-[#101218] dark:text-[#F4F5F8] font-medium hover:underline underline-offset-4 transition-colors">
                   Reset filters
                 </button>)}
             </div>

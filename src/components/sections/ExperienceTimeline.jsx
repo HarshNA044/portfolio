@@ -84,7 +84,7 @@ const TimelineEntry = ({ entry, idx, imgError, onImgError }) => {
                             <h4 className="font-display text-base sm:text-lg font-bold tracking-tight text-[#111113] dark:text-[#F4F4F5] leading-snug">
                                 {entry.title}
                             </h4>
-                            <p className="font-mono text-xs text-blue-600 dark:text-blue-400">
+                            <p className="font-mono text-xs text-zinc-600 dark:text-zinc-400">
                                 {entry.organization}
                             </p>
                         </div>
@@ -104,7 +104,7 @@ const TimelineEntry = ({ entry, idx, imgError, onImgError }) => {
                 )}
 
                 {entry.highlights.length > 0 && (
-                    <ul className="space-y-1.5 text-sm text-zinc-600 dark:text-zinc-400 list-disc pl-5 marker:text-blue-600 dark:marker:text-blue-400">
+                    <ul className="space-y-1.5 text-sm text-zinc-600 dark:text-zinc-400 list-disc pl-5 marker:text-zinc-400 dark:marker:text-zinc-600">
                         {entry.highlights.slice(0, 4).map((point, pIdx) => (
                             <li key={pIdx} className="leading-relaxed">
                                 {point}

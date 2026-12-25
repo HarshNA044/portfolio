@@ -1,6 +1,8 @@
 import React, { useRef, useState } from 'react';
-import { Download, Upload, RotateCcw, KeyRound, Check, AlertCircle, } from 'lucide-react';
+import { Download, Upload, RotateCcw, KeyRound, Check, AlertCircle, GripVertical, ArrowUp, ArrowDown } from 'lucide-react';
+import { Reorder } from 'motion/react';
 import { api } from '../../../services/api';
+import { DEFAULT_HOME_SECTION_ORDER, HOME_SECTION_META, resolveHomeSectionOrder } from '../../../utils/sectionOrder';
 import { SectionCard, Field, TextInput, TextArea, Toggle, TabHeader, PrimaryButton, SecondaryButton, } from './ui';
 export const AdminSettingsTab = ({ data, onChange, onCommit, }) => {
     const importRef = useRef(null);
@@ -10,6 +12,8 @@ export const AdminSettingsTab = ({ data, onChange, onCommit, }) => {
     const [confirmReset, setConfirmReset] = useState(false);
     const settings = data.settings;
     const vis = settings?.sectionVisibility;
+    const sectionOrder = resolveHomeSectionOrder(settings);
+    const isDefaultOrder = sectionOrder.every((k, i) => k === DEFAULT_HOME_SECTION_ORDER[i]);
     const updateSettings = (patch) => {
         onChange((prev) => ({
             ...prev,
@@ -18,6 +22,21 @@ export const AdminSettingsTab = ({ data, onChange, onCommit, }) => {
                 ...patch,
             },
         }));
+    };
+    const updateSectionOrder = (nextOrder) => {
+        updateSettings({
+            homeSectionOrder: nextOrder,
+            sectionOrder: [...nextOrder, 'contact'],
+        });
+    };
+    const moveSection = (index, direction) => {
+        const target = index + direction;
+        if (target < 0 || target >= sectionOrder.length)
+            return;
+        const next = [...sectionOrder];
+        const [moved] = next.splice(index, 1);
+        next.splice(target, 0, moved);
+        updateSectionOrder(next);
     };
     const toggleSection = (key, checked) => {
         onChange((prev) => ({
@@ -71,9 +90,11 @@ export const AdminSettingsTab = ({ data, onChange, onCommit, }) => {
             setPwMsg('Password must be at least 4 characters.');
             return;
         }
-        await api.changePassword(newPassword.trim());
+        const ok = await api.changePassword(newPassword.trim());
         setNewPassword('');
-        setPwMsg('Admin password updated.');
+        setPwMsg(ok
+            ? 'Admin password updated.'
+            : 'Password login is managed via server environment variables or Google Sign-In.');
     };
     const handleReset = async () => {
         const fresh = await api.resetPortfolio();
@@ -82,7 +103,7 @@ export const AdminSettingsTab = ({ data, onChange, onCommit, }) => {
         setBackupMsg('Portfolio reset to default content.');
     };
     return (<div className="space-y-6">
-      <TabHeader kicker="Configuration" title="Site Settings & Backups" description="Control your navbar wordmark, SEO metadata, section visibility toggles, JSON backups, and admin password."/>
+      <TabHeader kicker="Configuration" title="Site Settings & Backups" description="Control your navbar wordmark, SEO metadata, section order and visibility, JSON backups, and admin password."/>
 
       {/* Brand & SEO */}
       <SectionCard title="Brand & SEO" description="Updates your navbar wordmark, browser tab title, and search engine meta description.">
@@ -99,30 +120,53 @@ export const AdminSettingsTab = ({ data, onChange, onCommit, }) => {
         </div>
       </SectionCard>
 
-      {/* Home Page Section Visibility */}
-      <SectionCard title="Home Section Visibility" description="Show or hide any section on your Home page without losing its content.">
+      {/* Home Page Section Order & Visibility */}
+      <SectionCard title="Home Section Order & Visibility" description="Drag sections or use the arrow buttons to change their order on your Home page. Toggle any section on or off without losing its content.">
         <div className="space-y-4">
-          <Toggle checked={vis?.hero !== false} onChange={(c) => toggleSection('hero', c)} label="Hero Section" description="Headline, intro lead, action buttons, and interactive profile.ts editor window."/>
-          <div className="border-t border-zinc-200/70 dark:border-zinc-800/70 pt-4">
-            <Toggle checked={vis?.projects !== false} onChange={(c) => toggleSection('projects', c)} label="Featured Projects Bento Grid" description="Showcases your featured case studies on the Home page."/>
-          </div>
-          <div className="border-t border-zinc-200/70 dark:border-zinc-800/70 pt-4">
-            <Toggle checked={vis?.skills !== false} onChange={(c) => toggleSection('skills', c)} label="Skills Section" description="Frontend, Backend, Database, and Tools technology groups."/>
-          </div>
-          <div className="border-t border-zinc-200/70 dark:border-zinc-800/70 pt-4">
-            <Toggle checked={vis?.achievements !== false} onChange={(c) => toggleSection('achievements', c)} label="Achievements Section" description="Honors, competition milestones, and awards fetched from your resume."/>
-          </div>
-          <div className="border-t border-zinc-200/70 dark:border-zinc-800/70 pt-4">
-            <Toggle checked={vis?.certifications !== false} onChange={(c) => toggleSection('certifications', c)} label="Certifications Section" description="Verified courses, certifications, and skill badges shown separately on Home."/>
-          </div>
-          <div className="border-t border-zinc-200/70 dark:border-zinc-800/70 pt-4">
-            <Toggle checked={vis?.about !== false} onChange={(c) => toggleSection('about', c)} label="About & Experience Timeline" description="Short bio summary card and scroll-linked career timeline."/>
-          </div>
-          <div className="border-t border-zinc-200/70 dark:border-zinc-800/70 pt-4">
+          {!isDefaultOrder && (<div className="flex justify-end">
+              <button type="button" onClick={() => updateSectionOrder(DEFAULT_HOME_SECTION_ORDER)} className="inline-flex items-center gap-1.5 text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline underline-offset-4 cursor-pointer">
+                <RotateCcw className="w-3.5 h-3.5"/>
+                <span>Reset default order</span>
+              </button>
+            </div>)}
+
+          <Reorder.Group axis="y" values={sectionOrder} onReorder={updateSectionOrder} className="space-y-2.5">
+            {sectionOrder.map((key, idx) => {
+            const meta = HOME_SECTION_META[key];
+            if (!meta)
+                return null;
+            const visible = vis?.[key] !== false;
+            return (<Reorder.Item key={key} value={key} className="flex items-center gap-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/50 px-3 py-3 cursor-grab active:cursor-grabbing">
+                  <GripVertical className="w-4 h-4 text-zinc-400 dark:text-zinc-500 shrink-0" aria-hidden="true"/>
+
+                  <span className="font-mono text-xs text-zinc-400 dark:text-zinc-500 tabular-nums w-5 shrink-0">
+                    {String(idx + 1).padStart(2, '0')}
+                  </span>
+
+                  <div className="flex-1 min-w-0 pr-2">
+                    <Toggle checked={visible} onChange={(c) => toggleSection(key, c)} label={meta.label} description={meta.description}/>
+                  </div>
+
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button type="button" onClick={() => moveSection(idx, -1)} disabled={idx === 0} aria-label={`Move ${meta.label} up`} title="Move up" className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-300 hover:text-blue-600 dark:hover:text-blue-400 hover:border-blue-500/40 disabled:opacity-35 disabled:pointer-events-none transition-colors cursor-pointer">
+                      <ArrowUp className="w-3.5 h-3.5"/>
+                    </button>
+                    <button type="button" onClick={() => moveSection(idx, 1)} disabled={idx === sectionOrder.length - 1} aria-label={`Move ${meta.label} down`} title="Move down" className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-300 hover:text-blue-600 dark:hover:text-blue-400 hover:border-blue-500/40 disabled:opacity-35 disabled:pointer-events-none transition-colors cursor-pointer">
+                      <ArrowDown className="w-3.5 h-3.5"/>
+                    </button>
+                  </div>
+                </Reorder.Item>);
+        })}
+          </Reorder.Group>
+
+          <div className="border-t border-zinc-200/70 dark:border-zinc-800/70 pt-4 space-y-4">
+            <p className="font-mono text-[11px] uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+              Fixed Position Sections
+            </p>
             <Toggle checked={vis?.githubActivity !== false} onChange={(c) => toggleSection('githubActivity', c)} label="Live GitHub Activity Dashboard" description="Contribution heatmap and repository insights inside the About section."/>
-          </div>
-          <div className="border-t border-zinc-200/70 dark:border-zinc-800/70 pt-4">
-            <Toggle checked={vis?.contact !== false} onChange={(c) => toggleSection('contact', c)} label="Contact Form Section" description="Displays the validated contact form above the Footer on Home."/>
+            <div className="border-t border-zinc-200/70 dark:border-zinc-800/70 pt-4">
+              <Toggle checked={vis?.contact !== false} onChange={(c) => toggleSection('contact', c)} label="Contact Form Section" description="Displays the validated contact form above the Footer on Home."/>
+            </div>
           </div>
         </div>
       </SectionCard>

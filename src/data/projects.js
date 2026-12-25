@@ -1,4 +1,5 @@
 import { getProjectSlug } from '../utils/projectSlug';
+import { formatExactDate, hasDayComponent } from '../utils/formatDate';
 import pulsedocsCover from '../assets/images/pulsedocs_cover_1798042467959.jpg';
 import pulsedocsDiagram from '../assets/images/pulsedocs_pipeline_diagram_1798042471404.jpg';
 /**
@@ -15,7 +16,7 @@ export const PROJECTS_DATA = [
         tagline: 'Semantic documentation search with grounded citations and live streaming answers.',
         shortDescription: 'Semantic documentation search engine with hybrid vector retrieval, grounded citations, and streaming answers built with Python and FastAPI.',
         date: '2026-02-14',
-        displayDate: 'February 2026',
+        displayDate: 'February 14, 2026',
         readingTime: '6 min read',
         featured: true,
         coverImage: pulsedocsCover,
@@ -157,7 +158,7 @@ export const PROJECTS_DATA = [
         tagline: 'Campus event portal with live fest itineraries, registrations, and QR check-in.',
         shortDescription: 'Responsive event management web portal for a college society featuring fest itineraries, registrations, and QR attendance tracking.',
         date: '2025-10-18',
-        displayDate: 'October 2025',
+        displayDate: 'October 18, 2025',
         readingTime: '5 min read',
         featured: true,
         coverImage: '/images/projects/infinitium.jpg',
@@ -275,7 +276,7 @@ export const PROJECTS_DATA = [
         tagline: 'Zero-setup browser playground for HTML, CSS, and JavaScript with sandboxed live preview.',
         shortDescription: 'Interactive browser-based HTML, CSS, and JavaScript playground with multi-tab editing and isolated iframe live preview.',
         date: '2025-09-05',
-        displayDate: 'September 2025',
+        displayDate: 'September 5, 2025',
         readingTime: '4 min read',
         featured: true,
         coverImage: '/images/projects/web_code_editor.jpg',
@@ -394,7 +395,7 @@ export const PROJECTS_DATA = [
         tagline: 'Deadline-aware task planner that converts backlogs into focused daily sprints.',
         shortDescription: 'AI-powered productivity companion that prioritizes deadlines, breaks large goals into focused sprints, and builds realistic daily plans.',
         date: '2025-06-12',
-        displayDate: 'June 2025',
+        displayDate: 'June 12, 2025',
         readingTime: '4 min read',
         featured: false,
         coverImage: '/images/projects/last_minute_saver.jpg',
@@ -513,14 +514,25 @@ export function convertCmsProjectToPost(item) {
     ];
     const uniqueGallery = Array.from(new Set(gallery));
     if (existing) {
+        const dateCandidates = [
+            item.date,
+            item.endDate,
+            item.startDate,
+            item.displayDate,
+            existing.date,
+            existing.displayDate,
+        ].map((v) => String(v || '').trim()).filter(Boolean);
+        const exactDate = dateCandidates.find((c) => hasDayComponent(c));
+        const resolvedDisplayDate = formatExactDate(exactDate || dateCandidates[0] || '');
+        const resolvedDate = item.date || item.endDate || item.startDate || existing.date || resolvedDisplayDate;
         return {
             ...existing,
             slug: (item.slug || '').trim() || existing.slug,
             title: item.title || existing.title,
             tagline: item.tagline !== undefined ? item.tagline : existing.tagline,
             shortDescription: item.shortDescription || existing.shortDescription,
-            displayDate: item.displayDate || item.endDate || item.startDate || existing.displayDate,
-            date: item.endDate || item.startDate || existing.date,
+            displayDate: resolvedDisplayDate,
+            date: resolvedDate,
             readingTime: item.readingTime || existing.readingTime,
             featured: item.featured !== undefined ? Boolean(item.featured) : existing.featured,
             coverImage: item.thumbnailUrl !== undefined ? item.thumbnailUrl : existing.coverImage,
@@ -537,7 +549,11 @@ export function convertCmsProjectToPost(item) {
                 : existing.sections,
         };
     }
-    const dateLabel = item.displayDate || item.endDate || item.startDate || '2025';
+    const cmsDateCandidates = [item.date, item.endDate, item.startDate, item.displayDate]
+        .map((v) => String(v || '').trim())
+        .filter(Boolean);
+    const exactCmsDate = cmsDateCandidates.find((c) => hasDayComponent(c));
+    const dateLabel = formatExactDate(exactCmsDate || cmsDateCandidates[0] || '');
     const overviewText = item.detailedDescription || item.shortDescription || '';
     const fallbackSections = [];
     if (overviewText) {
@@ -560,7 +576,7 @@ export function convertCmsProjectToPost(item) {
         title: item.title,
         tagline: item.tagline || item.shortDescription || item.category || 'Engineering case study.',
         shortDescription: item.shortDescription || overviewText.slice(0, 140),
-        date: item.endDate || item.startDate || dateLabel,
+        date: item.date || item.endDate || item.startDate || dateLabel,
         displayDate: dateLabel,
         readingTime: item.readingTime || '3 min read',
         featured: Boolean(item.featured),
