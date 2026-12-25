@@ -70,40 +70,6 @@ export const HeroSection = ({
                                 Hi, I&apos;m {name}.
                             </motion.span>
                         </span>
-                        <span className="block overflow-hidden pb-3">
-                            <motion.span
-                                className="block text-zinc-700 dark:text-zinc-300 font-semibold"
-                                initial={{ opacity: 0, y: 20 }}
-                                animate={{ opacity: 1, y: 0 }}
-                                transition={{ duration: 0.36, delay: 0.14, ease: EASE_OUT }}
-                            >
-                                I build{' '}
-                                <span className="relative inline-block text-[#111113] dark:text-[#F4F4F5]">
-                                    <span>clean</span>
-                                    <svg
-                                        aria-hidden="true"
-                                        viewBox="0 0 180 18"
-                                        fill="none"
-                                        preserveAspectRatio="none"
-                                        className="absolute left-0 -bottom-[0.06em] w-full h-[0.22em] text-blue-600 dark:text-blue-400 overflow-visible pointer-events-none"
-                                    >
-                                        <motion.path
-                                            d="M3 12C42 4.5 92 14.5 138 7.5C156 5 168 6.2 177 8.8"
-                                            stroke="currentColor"
-                                            strokeWidth="4.2"
-                                            strokeLinecap="round"
-                                            initial={{ pathLength: 0, opacity: 0 }}
-                                            animate={{ pathLength: 1, opacity: 1 }}
-                                            transition={{
-                                                pathLength: { duration: 0.48, delay: 0.42, ease: EASE_OUT },
-                                                opacity: { duration: 0.12, delay: 0.42 },
-                                            }}
-                                        />
-                                    </svg>
-                                </span>{' '}
-                                software for the web.
-                            </motion.span>
-                        </span>
                     </h1>
 
                     <motion.p
