@@ -1,5 +1,5 @@
 import React from 'react';
-import { User, FolderGit2, Cpu, Briefcase, FileText, Settings, ArrowUpRight, ExternalLink, CheckCircle2, EyeOff, } from 'lucide-react';
+import { User, FolderGit2, Cpu, Trophy, Award, Briefcase, FileText, Settings, ArrowUpRight, ExternalLink, CheckCircle2, EyeOff, } from 'lucide-react';
 import { SectionCard, TabHeader, SecondaryButton } from './ui';
 export const AdminOverviewTab = ({ data, onNavigate, onExit, }) => {
     const cmsProjects = data.projects || [];
@@ -13,6 +13,8 @@ export const AdminOverviewTab = ({ data, onNavigate, onExit, }) => {
         { label: 'Hero', on: vis?.hero !== false },
         { label: 'Featured Projects', on: vis?.projects !== false },
         { label: 'Skills', on: vis?.skills !== false },
+        { label: 'Achievements', on: vis?.achievements !== false },
+        { label: 'Certifications', on: vis?.certifications !== false },
         { label: 'About & Timeline', on: vis?.about !== false },
         { label: 'GitHub Activity', on: vis?.githubActivity !== false },
         { label: 'Contact & Footer', on: vis?.contact !== false },
@@ -65,6 +67,18 @@ export const AdminOverviewTab = ({ data, onNavigate, onExit, }) => {
             title: 'Skills & Logos',
             desc: 'Add presets or custom skills, upload SVG/PNG icons, and map Home Frontend/Backend/Database/Tools groups.',
             icon: Cpu,
+        },
+        {
+            tab: 'achievements',
+            title: 'Achievements',
+            desc: 'Manage honors, competition results, and awards fetched from your resume.',
+            icon: Trophy,
+        },
+        {
+            tab: 'certifications',
+            title: 'Certifications',
+            desc: 'Manage courses, certifications, and skill badges in their own Home section.',
+            icon: Award,
         },
         {
             tab: 'timeline',
@@ -142,7 +156,7 @@ export const AdminOverviewTab = ({ data, onNavigate, onExit, }) => {
       <SectionCard title="Home Page Section Visibility" description="Quick snapshot of which sections are currently visible on your Home page." action={<SecondaryButton onClick={() => onNavigate('settings')}>
             Configure
           </SecondaryButton>}>
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5">
           {sectionFlags.map((flag) => (<div key={flag.label} className={`flex items-center gap-2 px-3 py-2 rounded-xl border text-[12.5px] font-medium ${flag.on
                 ? 'border-emerald-500/25 bg-emerald-500/8 text-emerald-700 dark:text-emerald-400'
                 : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-[#141722] text-zinc-400 line-through'}`}>

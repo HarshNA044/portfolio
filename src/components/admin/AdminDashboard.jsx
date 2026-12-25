@@ -1,5 +1,5 @@
 import React, { useCallback, useRef, useState } from 'react';
-import { LayoutDashboard, User, FolderGit2, Cpu, Briefcase, FileText, Settings, Save, ExternalLink, LogOut, Sun, Moon, Menu, X, } from 'lucide-react';
+import { LayoutDashboard, User, FolderGit2, Cpu, Trophy, Award, Briefcase, FileText, Settings, Save, ExternalLink, LogOut, Sun, Moon, Menu, X, } from 'lucide-react';
 import { signOut } from 'firebase/auth';
 import { auth } from '../../firebase';
 import { api } from '../../services/api';
@@ -7,6 +7,8 @@ import { AdminOverviewTab } from './studio/AdminOverviewTab';
 import { AdminProfileTab } from './studio/AdminProfileTab';
 import { AdminProjectsTab } from './studio/AdminProjectsTab';
 import { AdminSkillsTab } from './studio/AdminSkillsTab';
+import { AdminAchievementsTab } from './studio/AdminAchievementsTab';
+import { AdminCertificationsTab } from './studio/AdminCertificationsTab';
 import { AdminTimelineTab } from './studio/AdminTimelineTab';
 import { AdminResumeTab } from './studio/AdminResumeTab';
 import { AdminSettingsTab } from './studio/AdminSettingsTab';
@@ -16,6 +18,8 @@ const NAV_ITEMS = [
     { id: 'profile', label: 'Hero & Profile', icon: User },
     { id: 'projects', label: 'Projects & Posts', icon: FolderGit2 },
     { id: 'skills', label: 'Skills & Logos', icon: Cpu },
+    { id: 'achievements', label: 'Achievements', icon: Trophy },
+    { id: 'certifications', label: 'Certifications', icon: Award },
     { id: 'timeline', label: 'Timeline', icon: Briefcase },
     { id: 'resume', label: 'Resume & Import', icon: FileText },
     { id: 'settings', label: 'Settings', icon: Settings },
@@ -208,6 +212,8 @@ export const AdminDashboard = ({ initialData, onExit, onSaveSuccess, isDark = tr
           {activeTab === 'profile' && (<AdminProfileTab data={data} onChange={handleUpdate}/>)}
           {activeTab === 'projects' && (<AdminProjectsTab data={data} onChange={handleUpdate}/>)}
           {activeTab === 'skills' && (<AdminSkillsTab data={data} onChange={handleUpdate}/>)}
+          {activeTab === 'achievements' && (<AdminAchievementsTab data={data} onChange={handleUpdate}/>)}
+          {activeTab === 'certifications' && (<AdminCertificationsTab data={data} onChange={handleUpdate}/>)}
           {activeTab === 'timeline' && (<AdminTimelineTab data={data} onChange={handleUpdate}/>)}
           {activeTab === 'resume' && (<AdminResumeTab data={data} onChange={handleUpdate} onCommit={handleCommit}/>)}
           {activeTab === 'settings' && (<AdminSettingsTab data={data} onChange={handleUpdate} onCommit={handleCommit}/>)}

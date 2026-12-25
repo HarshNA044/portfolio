@@ -13,6 +13,8 @@ import { Navbar } from './components/common/Navbar';
 import { HeroSection } from './components/sections/HeroSection';
 import { ProjectsSection } from './components/sections/ProjectsSection';
 import { SkillsSection } from './components/sections/SkillsSection';
+import { AchievementsSection } from './components/sections/AchievementsSection';
+import { CertificationsSection } from './components/sections/CertificationsSection';
 import { AboutSection } from './components/sections/AboutSection';
 import { ProjectsPage } from './components/pages/ProjectsPage';
 import { ProjectDetailPage } from './components/pages/ProjectDetailPage';
@@ -48,6 +50,8 @@ const PortfolioShell = ({ portfolioData, isLoadingPortfolio, isDark, onToggleThe
     const showHero = vis?.hero !== false;
     const showProjects = vis?.projects !== false;
     const showSkills = vis?.skills !== false;
+    const showAchievements = vis?.achievements !== false;
+    const showCertifications = vis?.certifications !== false;
     const showAbout = vis?.about !== false;
     const showGitHub = vis?.githubActivity !== false;
     const showContact = vis?.contact !== false;
@@ -76,6 +80,8 @@ const PortfolioShell = ({ portfolioData, isLoadingPortfolio, isDark, onToggleThe
                     {showHero && (<HeroSection profile={portfolioData.profile} activeResume={activeResume} activeResumeUrl={activeResumeUrl} techCount={techCount}/>)}
                     {showProjects && (<ProjectsSection projects={allProjects} isLoading={isLoadingPortfolio}/>)}
                     {showSkills && (<SkillsSection skills={portfolioData.skills} skillCategories={portfolioData.skillCategories} isLoading={isLoadingPortfolio}/>)}
+                    {showAchievements && (<AchievementsSection achievements={portfolioData.achievements} isLoading={isLoadingPortfolio}/>)}
+                    {showCertifications && (<CertificationsSection certifications={portfolioData.certifications} isLoading={isLoadingPortfolio}/>)}
                     {showAbout && (<AboutSection profile={portfolioData.profile} experience={portfolioData.experience} education={portfolioData.education} showGitHubActivity={showGitHub}/>)}
                   </>}/>
               <Route path="/projects" element={<ProjectsPage projects={allProjects} isLoading={isLoadingPortfolio}/>}/>

@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from 'motion/react';
 const NAV_LINKS = [
     { id: 'home', label: 'Home', path: '/' },
     { id: 'projects', label: 'Projects', path: '/projects' },
+    { id: 'achievements', label: 'Achievements', hash: 'achievements' },
     { id: 'about', label: 'About', hash: 'about' },
     { id: 'contact', label: 'Contact', hash: 'contact' },
 ];
@@ -24,8 +25,11 @@ export const Navbar = ({ portfolioName = 'Harsh', isDark, onToggleTheme, }) => {
             if (!isHome)
                 return;
             let current = 'home';
+            const achievementsEl = document.getElementById('achievements');
             const aboutEl = document.getElementById('about');
             const contactEl = document.getElementById('contact');
+            if (achievementsEl && achievementsEl.getBoundingClientRect().top <= 160)
+                current = 'achievements';
             if (aboutEl && aboutEl.getBoundingClientRect().top <= 160)
                 current = 'about';
             if (contactEl && contactEl.getBoundingClientRect().top <= 260)

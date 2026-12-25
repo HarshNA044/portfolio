@@ -7,6 +7,7 @@ import dotenv from 'dotenv';
 import * as pdfParseModule from 'pdf-parse';
 import mammoth from 'mammoth';
 import { INITIAL_PORTFOLIO_DATA } from './src/data/initialData.js';
+import { parseResumeTextClient } from './src/utils/resumeTextParser.js';
 // Support both ESM and CJS imports for pdf-parse
 const pdfParse = pdfParseModule?.default || pdfParseModule;
 dotenv.config();
@@ -873,8 +874,10 @@ app.post('/api/resume/upload-and-parse', async (req, res) => {
         const filePath = path.join(MEDIA_DIR, uniqueFileName);
         fs.writeFileSync(filePath, buffer);
         const resumeFileUrl = `/media-files/${uniqueFileName}`;
-        // 2. Extract plain text from DOCX, PDF, or plain text
+        // 2. Extract plain text (and embedded PDF hyperlinks) from DOCX, PDF, or plain text
         let extractedText = '';
+        let pdfLinks = [];
+        let pdfLinkDetails = [];
         const lowerName = (fileName || '').toLowerCase();
         const isDocx = lowerName.endsWith('.docx') || (mimeType || '').includes('wordprocessingml');
         try {
@@ -883,7 +886,10 @@ app.post('/api/resume/upload-and-parse', async (req, res) => {
                 extractedText = (docxRes.value || '').trim();
             }
             else if (lowerName.endsWith('.pdf') || (mimeType || '').includes('pdf')) {
-                extractedText = await extractTextFromPdf(buffer);
+                const pdfRes = await extractTextFromPdf(buffer);
+                extractedText = pdfRes.text;
+                pdfLinks = pdfRes.links || [];
+                pdfLinkDetails = pdfRes.linkDetails || [];
             }
             else {
                 extractedText = buffer.toString('utf-8');
@@ -902,11 +908,17 @@ app.post('/api/resume/upload-and-parse', async (req, res) => {
         const ai = getGemini();
         let structuredData = null;
         if (ai) {
+            const embeddedLinksNote = pdfLinkDetails.length > 0
+                ? `\n\n--- EMBEDDED HYPERLINKS FOUND IN PDF ---\n${pdfLinkDetails.map((l) => `- ${l.text || 'Link'}: ${l.url}`).join('\n')}`
+                : '';
             const systemPrompt = `You are a strict, highly accurate Computer Science Resume Parser.
 Analyze the following resume text and extract structured portfolio data.
 CRITICAL RULES:
 - NEVER invent, hallucinate, or extrapolate information not explicitly present in the text.
 - If a detail (such as CGPA, GitHub link, or dates) is missing or ambiguous, omit it or set it to null.
+- Extract EVERY project listed under Projects / Academic Projects / Personal Projects / Technical Projects. Match embedded PDF hyperlinks (GitHub / Demo URLs) to the corresponding project's githubUrl and demoUrl whenever present. Include concise bullet highlights in "features" and technologies in "technologies".
+- Extract EVERY certification, online course, and skill badge (including those listed under Academic Awards & Achievements) into the "certifications" array with "name", "issuingOrganization", "issueDate", "credentialId", "credentialUrl", and "description".
+- Extract ONLY awards, honors, scholarships, competition/hackathon results, and notable non-certification accomplishments into the "achievements" array (do NOT put certifications, courses, or skill badges here). Capture "title", "organization", "date", "positionOrResult" (e.g., Winner, Finalist, 1st Place), "description", and "externalUrl" if present.
 - Organize items into accurate categories.
 - For skills, identify individual technology names and categorize them into: 'Programming Languages', 'Web Development', 'AI / Machine Learning', 'Databases', 'Cloud & DevOps', 'Developer Tools', 'Core CS & Systems', or 'Other Technologies'.
 - Return ONLY valid, RFC8259-compliant JSON matching this structure:
@@ -982,7 +994,8 @@ CRITICAL RULES:
       "organization": string,
       "date": string,
       "description": string,
-      "positionOrResult": string
+      "positionOrResult": string,
+      "externalUrl": string
     }
   ],
   "hackathons": [
@@ -1006,7 +1019,7 @@ CRITICAL RULES:
   "summaryNote": string
 }`;
             try {
-                structuredData = await extractStructuredWithGemini(ai, systemPrompt, extractedText);
+                structuredData = await extractStructuredWithGemini(ai, systemPrompt, `${extractedText}${embeddedLinksNote}`);
             }
             catch (genAiErr) {
                 console.log('[Gemini] Model extraction yielded to heuristic fallback parser.');
@@ -1014,7 +1027,50 @@ CRITICAL RULES:
         }
         // Heuristic fallback if Gemini API is unavailable or had an error
         if (!structuredData) {
-            structuredData = parseResumeHeuristically(extractedText);
+            structuredData = parseResumeHeuristically(extractedText, pdfLinks);
+        }
+        else {
+            // Backfill projects/achievements from deterministic parser if Gemini missed them
+            const heuristicSupplement = parseResumeHeuristically(extractedText, pdfLinks);
+            if ((!Array.isArray(structuredData.projects) || structuredData.projects.length === 0) && heuristicSupplement.projects.length > 0) {
+                structuredData.projects = heuristicSupplement.projects;
+            }
+            if ((!Array.isArray(structuredData.achievements) || structuredData.achievements.length === 0) && heuristicSupplement.achievements.length > 0) {
+                structuredData.achievements = heuristicSupplement.achievements;
+            }
+            if ((!Array.isArray(structuredData.certifications) || structuredData.certifications.length === 0) && heuristicSupplement.certifications.length > 0) {
+                structuredData.certifications = heuristicSupplement.certifications;
+            }
+            // Move any certification/course/badge items that Gemini still put inside achievements
+            if (Array.isArray(structuredData.achievements) && structuredData.achievements.length > 0) {
+                const certRegex = /\b(certif(?:ied|ication|icate)|skill\s+badge|course\s+via|coursera|udemy|simplilearn)\b/i;
+                const awardRegex = /\b(finalist|semi[\s-]?finalist|winner|runner[\s-]?up|place|rank|prize|medal|hackathon|competition|scholarship|awarded|honored|honour)\b/i;
+                const existingCertNames = new Set((structuredData.certifications || []).map((c) => String(c?.name || '').toLowerCase().trim()));
+                const pureAch = [];
+                const movedCerts = [...(structuredData.certifications || [])];
+                for (const ach of structuredData.achievements) {
+                    const blob = `${ach?.title || ''} ${ach?.description || ''} ${ach?.positionOrResult || ''}`;
+                    if (certRegex.test(blob) && !awardRegex.test(blob)) {
+                        const certName = String(ach?.title || '').trim();
+                        if (certName && !existingCertNames.has(certName.toLowerCase())) {
+                            existingCertNames.add(certName.toLowerCase());
+                            movedCerts.push({
+                                name: certName,
+                                issuingOrganization: ach?.organization || '',
+                                issueDate: ach?.date || '',
+                                credentialId: '',
+                                credentialUrl: ach?.externalUrl || '',
+                                description: ach?.description || ''
+                            });
+                        }
+                    }
+                    else {
+                        pureAch.push(ach);
+                    }
+                }
+                structuredData.achievements = pureAch;
+                structuredData.certifications = movedCerts;
+            }
         }
         // Assign unique IDs to every extracted list item for safe client-side diffing
         const addIds = (list = [], prefix) => list.map((item, idx) => ({
@@ -1044,7 +1100,7 @@ CRITICAL RULES:
             uploadedAt: new Date().toISOString(),
             fileUrl: resumeFileUrl,
             isActive: false, // will become active upon explicit publish
-            parsedSummary: `Extracted ${structuredData.skills?.length || 0} skills, ${structuredData.projects?.length || 0} projects, ${structuredData.experience?.length || 0} experiences, ${structuredData.education?.length || 0} education entries.`
+            parsedSummary: `Extracted ${structuredData.skills?.length || 0} skills, ${structuredData.projects?.length || 0} projects, ${structuredData.achievements?.length || 0} achievements, ${structuredData.experience?.length || 0} experiences, ${structuredData.education?.length || 0} education entries.`
         };
         res.json({
             success: true,
@@ -1062,24 +1118,46 @@ CRITICAL RULES:
 // PDF Text Extraction & Resilient Gemini AI Parsing
 // -------------------------------------------------------------
 async function extractTextFromPdf(buffer) {
+    let text = '';
+    const linkDetails = [];
+    const links = [];
     try {
-        // 1. pdf-parse v2+ PDFParse class
+        // 1. pdf-parse v2+ PDFParse class (lineThreshold preserves line breaks for section/bullet parsing)
         if (pdfParse && typeof pdfParse.PDFParse === 'function') {
             const parser = new pdfParse.PDFParse({ data: buffer });
-            const result = await parser.getText();
+            const result = await parser.getText({ lineThreshold: 2 });
+            if (result && typeof result.text === 'string' && result.text.trim()) {
+                text = result.text;
+            }
+            // Extract embedded hyperlink annotations across all pages (GitHub / Demo URLs)
+            try {
+                const info = await parser.getInfo({ parsePageInfo: true });
+                const pages = Array.isArray(info?.pages) ? info.pages : [];
+                for (const page of pages) {
+                    const pageLinks = Array.isArray(page?.links) ? page.links : [];
+                    for (const l of pageLinks) {
+                        const url = typeof l?.url === 'string' ? l.url.trim() : '';
+                        if (url && !links.includes(url)) {
+                            links.push(url);
+                            linkDetails.push({ url, text: typeof l?.text === 'string' ? l.text.trim() : '' });
+                        }
+                    }
+                }
+            }
+            catch (_) { }
             try {
                 await parser.destroy();
             }
             catch (_) { }
-            if (result && typeof result.text === 'string' && result.text.trim()) {
-                return result.text;
+            if (text.trim()) {
+                return { text, links, linkDetails };
             }
         }
         // 2. pdf-parse legacy v1 function call
         if (typeof pdfParse === 'function') {
             const data = await pdfParse(buffer);
             if (data && typeof data.text === 'string' && data.text.trim()) {
-                return data.text;
+                return { text: data.text, links, linkDetails };
             }
         }
     }
@@ -1099,11 +1177,11 @@ async function extractTextFromPdf(buffer) {
             }
         }
         if (textMatches.length > 0) {
-            return textMatches.join('\n');
+            return { text: textMatches.join('\n'), links, linkDetails };
         }
     }
     catch (_) { }
-    return buffer.toString('utf-8');
+    return { text: buffer.toString('utf-8'), links, linkDetails };
 }
 const CANDIDATE_GEMINI_MODELS = ['gemini-3.1-flash-lite', 'gemini-3.8-flash'];
 async function extractStructuredWithGemini(ai, systemPrompt, extractedText) {
@@ -1155,96 +1233,10 @@ async function extractStructuredWithGemini(ai, systemPrompt, extractedText) {
     return null;
 }
 // Heuristic fallback text parser when AI key is absent or all models fail
-function parseResumeHeuristically(text) {
-    const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
-    const emailMatch = text.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/);
-    const phoneMatch = text.match(/(\+?\d{1,3}[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}/);
-    const githubMatch = text.match(/github\.com\/([a-zA-Z0-9_-]+)/i);
-    const linkedinMatch = text.match(/linkedin\.com\/in\/([a-zA-Z0-9_-]+)/i);
-    const candidateName = lines[0] || 'Applicant';
-    // Common technical skills detection
-    const commonTechSkills = {
-        'Python': 'Programming Languages',
-        'JavaScript': 'Web Development',
-        'TypeScript': 'Web Development',
-        'React': 'Web Development',
-        'Node.js': 'Web Development',
-        'Next.js': 'Web Development',
-        'C++': 'Programming Languages',
-        'C': 'Programming Languages',
-        'Java': 'Programming Languages',
-        'Go': 'Programming Languages',
-        'Rust': 'Programming Languages',
-        'SQL': 'Databases',
-        'PostgreSQL': 'Databases',
-        'MongoDB': 'Databases',
-        'Redis': 'Databases',
-        'Git': 'Developer Tools',
-        'Docker': 'Cloud & DevOps',
-        'Kubernetes': 'Cloud & DevOps',
-        'AWS': 'Cloud & DevOps',
-        'GCP': 'Cloud & DevOps',
-        'Azure': 'Cloud & DevOps',
-        'Linux': 'Core CS & Systems',
-        'TensorFlow': 'AI / Machine Learning',
-        'PyTorch': 'AI / Machine Learning',
-        'GraphQL': 'Web Development',
-        'Tailwind CSS': 'Web Development'
-    };
-    const detectedSkills = [];
-    for (const [skillName, category] of Object.entries(commonTechSkills)) {
-        const escaped = skillName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-        const regex = new RegExp(`\\b${escaped}\\b`, 'i');
-        if (regex.test(text)) {
-            detectedSkills.push({
-                name: skillName,
-                category,
-                proficiency: 'Proficient'
-            });
-        }
-    }
-    // Identify education
-    const educationList = [];
-    const degreeKeywords = ['Bachelor of Science', 'B.S.', 'B.Tech', 'Master of Science', 'M.S.', 'Bachelor of Engineering', 'B.E.'];
-    for (const kw of degreeKeywords) {
-        if (text.includes(kw)) {
-            educationList.push({
-                institution: 'University / College',
-                degree: kw,
-                fieldOfStudy: 'Computer Science',
-                startYear: '2022',
-                endYear: '2026',
-                grade: '',
-                location: '',
-                relevantCoursework: ['Data Structures & Algorithms', 'Operating Systems', 'Database Management', 'Computer Networks']
-            });
-            break;
-        }
-    }
+function parseResumeHeuristically(text, pdfLinks = []) {
     return {
-        personal: {
-            name: candidateName,
-            title: 'Computer Science Student',
-            headline: 'Computer Science Student & Software Developer',
-            email: emailMatch ? emailMatch[0] : '',
-            phone: phoneMatch ? phoneMatch[0] : '',
-            location: '',
-            shortIntro: lines.slice(1, 4).join(' ').substring(0, 200),
-            bio: lines.slice(1, 6).join(' ').substring(0, 450),
-            currentEducation: 'Computer Science'
-        },
-        education: educationList,
-        skills: detectedSkills,
-        experience: [],
-        projects: [],
-        certifications: [],
-        achievements: [],
-        hackathons: [],
-        socialLinks: [
-            ...(githubMatch ? [{ platform: 'github', url: `https://${githubMatch[0]}`, label: 'GitHub' }] : []),
-            ...(linkedinMatch ? [{ platform: 'linkedin', url: `https://${linkedinMatch[0]}`, label: 'LinkedIn' }] : [])
-        ],
-        summaryNote: 'Extracted via intelligent heuristic parsing.'
+        ...parseResumeTextClient(text, pdfLinks),
+        summaryNote: 'Extracted via structured resume parsing.'
     };
 }
 // Always return JSON for unknown /api routes and API body-parser/runtime errors

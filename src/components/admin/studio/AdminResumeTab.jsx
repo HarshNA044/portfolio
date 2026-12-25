@@ -167,7 +167,7 @@ export const AdminResumeTab = ({ data, onChange, onCommit, }) => {
           </div>
         </SectionCard>
 
-        <SectionCard title="Parse & Sync from Resume" description="Extract profile, skills, experience, education, and projects into a side-by-side review screen.">
+        <SectionCard title="Parse & Sync from Resume" description="Extract profile, skills, experience, education, projects, and achievements into a side-by-side review screen.">
           <div className="w-full rounded-xl border border-dashed border-violet-500/40 bg-violet-500/5 p-6 text-center">
             <Sparkles className="w-7 h-7 text-violet-600 dark:text-violet-400 mx-auto mb-2"/>
             <p className="text-[13.5px] font-medium text-[#101218] dark:text-[#F4F5F8]">

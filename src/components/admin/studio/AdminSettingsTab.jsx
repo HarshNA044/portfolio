@@ -110,6 +110,12 @@ export const AdminSettingsTab = ({ data, onChange, onCommit, }) => {
             <Toggle checked={vis?.skills !== false} onChange={(c) => toggleSection('skills', c)} label="Skills Section" description="Frontend, Backend, Database, and Tools technology groups."/>
           </div>
           <div className="border-t border-zinc-200/70 dark:border-zinc-800/70 pt-4">
+            <Toggle checked={vis?.achievements !== false} onChange={(c) => toggleSection('achievements', c)} label="Achievements Section" description="Honors, competition milestones, and awards fetched from your resume."/>
+          </div>
+          <div className="border-t border-zinc-200/70 dark:border-zinc-800/70 pt-4">
+            <Toggle checked={vis?.certifications !== false} onChange={(c) => toggleSection('certifications', c)} label="Certifications Section" description="Verified courses, certifications, and skill badges shown separately on Home."/>
+          </div>
+          <div className="border-t border-zinc-200/70 dark:border-zinc-800/70 pt-4">
             <Toggle checked={vis?.about !== false} onChange={(c) => toggleSection('about', c)} label="About & Experience Timeline" description="Short bio summary card and scroll-linked career timeline."/>
           </div>
           <div className="border-t border-zinc-200/70 dark:border-zinc-800/70 pt-4">

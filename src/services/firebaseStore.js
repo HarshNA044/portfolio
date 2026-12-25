@@ -25,6 +25,10 @@ function stripUndefinedDeep(value) {
             .map((v) => stripUndefinedDeep(v))
             .filter((v) => v !== undefined);
     }
+    const proto = Object.getPrototypeOf(value);
+    if (proto !== Object.prototype && proto !== null) {
+        return value;
+    }
     const out = {};
     for (const [k, v] of Object.entries(value)) {
         if (v === undefined)
@@ -105,10 +109,12 @@ function sanitizeProjectForFirestore(rawProject, uid, index) {
         githubUrl: clampString(rawProject.githubUrl || '', 500),
         featured: Boolean(rawProject.featured),
         order: typeof rawProject.order === 'number' ? rawProject.order : index + 1,
+    };
+    return {
+        ...stripUndefinedDeep(docData),
         updatedAt: serverTimestamp(),
         updatedBy: uid,
     };
-    return stripUndefinedDeep(docData);
 }
 
 function sanitizePortfolioDocForFirestore(data, uid) {
@@ -134,19 +140,19 @@ function sanitizePortfolioDocForFirestore(data, uid) {
         ? clampString(rawResumeUrl, 500)
         : (activeResume?.fileUrl || '');
 
-    return stripUndefinedDeep({
-        profile: stripUndefinedDeep(data.profile || {}),
-        settings: stripUndefinedDeep({
+    const cleanedPortfolio = stripUndefinedDeep({
+        profile: data.profile || {},
+        settings: {
             ...(data.settings || {}),
             lastPublishedAt: data.settings?.lastPublishedAt || new Date().toISOString(),
-        }),
-        education: Array.isArray(data.education) ? stripUndefinedDeep(data.education.slice(0, 50)) : [],
-        experience: Array.isArray(data.experience) ? stripUndefinedDeep(data.experience.slice(0, 50)) : [],
-        skills: Array.isArray(data.skills) ? stripUndefinedDeep(data.skills.slice(0, 200)) : [],
-        skillCategories: Array.isArray(data.skillCategories) ? stripUndefinedDeep(data.skillCategories.slice(0, 40)) : [],
-        certifications: Array.isArray(data.certifications) ? stripUndefinedDeep(data.certifications.slice(0, 100)) : [],
-        achievements: Array.isArray(data.achievements) ? stripUndefinedDeep(data.achievements.slice(0, 100)) : [],
-        hackathons: Array.isArray(data.hackathons) ? stripUndefinedDeep(data.hackathons.slice(0, 100)) : [],
+        },
+        education: Array.isArray(data.education) ? data.education.slice(0, 50) : [],
+        experience: Array.isArray(data.experience) ? data.experience.slice(0, 50) : [],
+        skills: Array.isArray(data.skills) ? data.skills.slice(0, 200) : [],
+        skillCategories: Array.isArray(data.skillCategories) ? data.skillCategories.slice(0, 40) : [],
+        certifications: Array.isArray(data.certifications) ? data.certifications.slice(0, 100) : [],
+        achievements: Array.isArray(data.achievements) ? data.achievements.slice(0, 100) : [],
+        hackathons: Array.isArray(data.hackathons) ? data.hackathons.slice(0, 100) : [],
         resume: {
             pdfUrl: safeResumeUrl,
             firestoreFileId: activeResume?.firestoreFileId || clampString(data.resume?.firestoreFileId || '', 128),
@@ -155,15 +161,16 @@ function sanitizePortfolioDocForFirestore(data, uid) {
         },
         resumes: compactResumes,
         media: Array.isArray(data.media)
-            ? stripUndefinedDeep(
-                data.media
-                    .filter((m) => !(typeof m?.url === 'string' && m.url.startsWith('data:') && m.url.length > 20000))
-                    .slice(0, 150)
-            )
+            ? data.media
+                .filter((m) => !(typeof m?.url === 'string' && m.url.startsWith('data:') && m.url.length > 20000))
+                .slice(0, 150)
             : [],
+    });
+    return {
+        ...cleanedPortfolio,
         updatedAt: serverTimestamp(),
         updatedBy: uid,
-    });
+    };
 }
 
 export async function fetchResumeFileFromFirestore(fileId) {

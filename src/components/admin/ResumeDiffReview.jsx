@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Sparkles, Check, X, CheckCircle2, Briefcase, GraduationCap, Cpu, FolderGit2, Award, User, RotateCcw, Sliders, Info, Image as ImageIcon } from 'lucide-react';
+import { Sparkles, Check, X, CheckCircle2, Briefcase, GraduationCap, Cpu, FolderGit2, Award, Trophy, User, RotateCcw, Sliders, Info, Image as ImageIcon } from 'lucide-react';
 export const ResumeDiffReview = ({ currentData, extractedData, newResumeMeta, onApplyChanges, onCancel }) => {
     // Navigation section
     const [activeDiffTab, setActiveDiffTab] = useState('all');
@@ -154,6 +154,13 @@ export const ResumeDiffReview = ({ currentData, extractedData, newResumeMeta, on
     const [selectedPrevCerts, setSelectedPrevCerts] = useState(new Set(prevCerts.map((c, idx) => c.id || `prev-cert-${idx}`)));
     const [selectedNewCerts, setSelectedNewCerts] = useState(new Set(newCerts.map((_, idx) => idx)));
     // ============================================================
+    // 7. ACHIEVEMENTS DIFF CHOICES
+    // ============================================================
+    const prevAchievements = currentData.achievements || [];
+    const newAchievements = extractedData.achievements || [];
+    const [selectedPrevAchievements, setSelectedPrevAchievements] = useState(new Set(prevAchievements.map((a, idx) => a.id || `prev-ach-${idx}`)));
+    const [selectedNewAchievements, setSelectedNewAchievements] = useState(new Set(newAchievements.map((_, idx) => idx)));
+    // ============================================================
     // PRESET ACTION HANDLERS
     // ============================================================
     const handleAcceptAllNew = () => {
@@ -185,6 +192,11 @@ export const ResumeDiffReview = ({ currentData, extractedData, newResumeMeta, on
         if (newCerts.length > 0) {
             setSelectedNewCerts(new Set(newCerts.map((_, i) => i)));
         }
+        // Achievements: accept all new and replace previous if new provided
+        if (newAchievements.length > 0) {
+            setSelectedNewAchievements(new Set(newAchievements.map((_, i) => i)));
+            setSelectedPrevAchievements(new Set());
+        }
     };
     const handleSmartMerge = () => {
         // Profile: accept new if provided
@@ -210,6 +222,9 @@ export const ResumeDiffReview = ({ currentData, extractedData, newResumeMeta, on
         // Certifications: Keep previous + add new
         setSelectedPrevCerts(new Set(prevCerts.map((c, idx) => c.id || `prev-cert-${idx}`)));
         setSelectedNewCerts(new Set(newCerts.map((_, i) => i)));
+        // Achievements: Keep previous + add new
+        setSelectedPrevAchievements(new Set(prevAchievements.map((a, idx) => a.id || `prev-ach-${idx}`)));
+        setSelectedNewAchievements(new Set(newAchievements.map((_, i) => i)));
     };
     const handleKeepAllPrevious = () => {
         // Profile: all previous
@@ -233,6 +248,9 @@ export const ResumeDiffReview = ({ currentData, extractedData, newResumeMeta, on
         // Certs: keep previous
         setSelectedPrevCerts(new Set(prevCerts.map((c, idx) => c.id || `prev-cert-${idx}`)));
         setSelectedNewCerts(new Set());
+        // Achievements: keep previous
+        setSelectedPrevAchievements(new Set(prevAchievements.map((a, idx) => a.id || `prev-ach-${idx}`)));
+        setSelectedNewAchievements(new Set());
     };
     // ============================================================
     // APPLY MERGED DATA ACCORDING TO USER'S CHOICES
@@ -385,7 +403,29 @@ export const ResumeDiffReview = ({ currentData, extractedData, newResumeMeta, on
             order: keptPrevCerts.length + idx + 1
         }));
         merged.certifications = [...keptPrevCerts, ...acceptedNewCerts];
-        // 7. Update resume version metadata
+        // 7. Merge Achievements (deduplicating matching titles)
+        const normalizeAchKey = (val) => String(val || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+        const keptPrevAchievements = prevAchievements.filter((a, idx) => selectedPrevAchievements.has(a.id || `prev-ach-${idx}`));
+        const existingAchKeys = new Set(keptPrevAchievements.map((a) => normalizeAchKey(a.title)));
+        const acceptedNewAchievements = [];
+        newAchievements
+            .filter((_, idx) => selectedNewAchievements.has(idx))
+            .forEach((a, idx) => {
+            const key = normalizeAchKey(a.title);
+            if (!key || existingAchKeys.has(key))
+                return;
+            existingAchKeys.add(key);
+            acceptedNewAchievements.push({
+                ...a,
+                id: a.id || `ach-new-${Date.now()}-${idx}`,
+                order: keptPrevAchievements.length + acceptedNewAchievements.length + 1
+            });
+        });
+        merged.achievements = [...keptPrevAchievements, ...acceptedNewAchievements].map((a, idx) => ({
+            ...a,
+            order: idx + 1
+        }));
+        // 8. Update resume version metadata
         if (newResumeMeta?.fileName) {
             const todayFormatted = new Date().toLocaleDateString('en-US', {
                 month: 'short',
@@ -465,6 +505,9 @@ export const ResumeDiffReview = ({ currentData, extractedData, newResumeMeta, on
           {newProjects.length > 0 && (<span className="px-2 py-0.5 rounded-md bg-white/10 text-white font-mono text-[11px] border border-white/10">
               {newProjects.length} Projects in resume
             </span>)}
+          {newAchievements.length > 0 && (<span className="px-2 py-0.5 rounded-md bg-[#2563EB]/20 text-[#60A5FA] font-mono text-[11px] border border-[#3B82F6]/30">
+              {newAchievements.length} Achievements in resume
+            </span>)}
         </div>
       </div>
 
@@ -477,6 +520,7 @@ export const ResumeDiffReview = ({ currentData, extractedData, newResumeMeta, on
             { id: 'education', label: `Education (${newEduList.length})`, icon: GraduationCap },
             { id: 'skills', label: `Skills (+${addedSkills.length})`, icon: Cpu },
             { id: 'projects', label: `Projects (${newProjects.length})`, icon: FolderGit2 },
+            { id: 'achievements', label: `Achievements (${newAchievements.length})`, icon: Trophy },
             { id: 'certifications', label: `Certifications (${newCerts.length})`, icon: Award }
         ].map((tab) => {
             const isActive = activeDiffTab === tab.id;
@@ -1153,6 +1197,110 @@ export const ResumeDiffReview = ({ currentData, extractedData, newResumeMeta, on
                           </span>
                         </div>
                         <span className="text-[11px] text-slate-500">
+                          {isChecked ? 'Keep' : 'Remove'}
+                        </span>
+                      </div>);
+                })}
+                </div>
+              </div>)}
+          </section>)}
+
+        {/* ---------------- 7. ACHIEVEMENTS SECTION ---------------- */}
+        {(activeDiffTab === 'all' || activeDiffTab === 'achievements') && (<section className="bg-white border border-slate-200 rounded-xl p-5">
+            <div className="flex items-center justify-between mb-4 pb-2.5 border-b border-slate-200">
+              <div className="flex items-center gap-2">
+                <Trophy className="w-4 h-4 text-[#2563EB]"/>
+                <h4 className="font-display text-[16px] font-bold text-[#0F172A]">
+                  Achievements &amp; Awards
+                </h4>
+              </div>
+              {newAchievements.length > 0 && (<div className="flex items-center gap-2 text-xs">
+                  <button type="button" onClick={() => setSelectedNewAchievements(new Set(newAchievements.map((_, i) => i)))} className="text-[#2563EB] hover:underline font-semibold cursor-pointer">
+                    Select all new
+                  </button>
+                  <span className="text-slate-300">|</span>
+                  <button type="button" onClick={() => setSelectedNewAchievements(new Set())} className="text-slate-500 hover:underline font-medium cursor-pointer">
+                    Deselect all new
+                  </button>
+                </div>)}
+            </div>
+
+            {/* Extracted Achievements */}
+            <div className="mb-5">
+              <div className="text-xs font-semibold text-[#0F172A] mb-2">
+                Extracted from Resume ({newAchievements.length}):
+              </div>
+              {newAchievements.length === 0 ? (<div className="p-3 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-500">
+                  No achievements detected in this resume document.
+                </div>) : (<div className="space-y-3">
+                  {newAchievements.map((ach, idx) => {
+                    const isChecked = selectedNewAchievements.has(idx);
+                    return (<div key={idx} onClick={() => {
+                            const next = new Set(selectedNewAchievements);
+                            if (isChecked)
+                                next.delete(idx);
+                            else
+                                next.add(idx);
+                            setSelectedNewAchievements(next);
+                        }} className={`p-3.5 rounded-xl border transition-colors cursor-pointer ${isChecked
+                            ? 'border-[#2563EB] bg-blue-50/40'
+                            : 'border-slate-200 bg-slate-50 opacity-60'}`}>
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex items-start gap-2.5 flex-1">
+                            <input type="checkbox" checked={isChecked} onChange={() => { }} className="mt-0.5 w-4 h-4 accent-[#2563EB] rounded border-slate-300"/>
+                            <div className="flex-1 min-w-0">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="font-semibold text-[#0F172A] text-xs">
+                                  {ach.title}
+                                </span>
+                                {ach.positionOrResult && (<span className="text-[10px] font-mono px-2 py-0.5 rounded-md bg-blue-50 text-[#2563EB] border border-blue-200 font-semibold">
+                                    {ach.positionOrResult}
+                                  </span>)}
+                              </div>
+                              {(ach.organization || ach.date) && (<div className="text-[11px] text-slate-600 mt-0.5 font-mono">
+                                  {[ach.organization, ach.date].filter(Boolean).join(' • ')}
+                                </div>)}
+                              {ach.description && (<p className="text-xs text-slate-600 mt-1.5 leading-relaxed">
+                                  {ach.description}
+                                </p>)}
+                            </div>
+                          </div>
+                          <span className={`text-xs font-semibold px-2 py-0.5 rounded-md shrink-0 ${isChecked ? 'bg-[#2563EB] text-white' : 'bg-slate-200 text-slate-600'}`}>
+                            {isChecked ? 'Accepted' : 'Skipped'}
+                          </span>
+                        </div>
+                      </div>);
+                })}
+                </div>)}
+            </div>
+
+            {/* Currently Live Achievements */}
+            {prevAchievements.length > 0 && (<div className="pt-4 border-t border-slate-200">
+                <div className="text-xs font-semibold text-[#0F172A] mb-2">
+                  Currently Live on Website ({prevAchievements.length}):
+                </div>
+                <div className="space-y-2">
+                  {prevAchievements.map((ach, idx) => {
+                    const idKey = ach.id || `prev-ach-${idx}`;
+                    const isChecked = selectedPrevAchievements.has(idKey);
+                    return (<div key={idKey} onClick={() => {
+                            const next = new Set(selectedPrevAchievements);
+                            if (isChecked)
+                                next.delete(idKey);
+                            else
+                                next.add(idKey);
+                            setSelectedPrevAchievements(next);
+                        }} className={`p-3 rounded-lg border text-xs flex items-center justify-between transition-colors cursor-pointer ${isChecked
+                            ? 'border-slate-200 bg-white'
+                            : 'border-slate-200 bg-slate-50 text-slate-400 line-through'}`}>
+                        <div className="flex items-center gap-2 min-w-0">
+                          <input type="checkbox" checked={isChecked} onChange={() => { }} className="w-3.5 h-3.5 accent-[#2563EB] rounded border-slate-300"/>
+                          <span className="truncate">
+                            <strong>{ach.title}</strong>
+                            {ach.organization ? ` (${ach.organization})` : ''}
+                          </span>
+                        </div>
+                        <span className="text-[11px] text-slate-500 shrink-0 ml-2">
                           {isChecked ? 'Keep' : 'Remove'}
                         </span>
                       </div>);
