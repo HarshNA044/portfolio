@@ -4,19 +4,15 @@
 const KNOWN_SKILLS = [
     ['JavaScript', 'Web Development'],
     ['TypeScript', 'Web Development'],
-    ['React 18', 'Web Development'],
     ['React', 'Web Development'],
     ['Next.js', 'Web Development'],
     ['Vue', 'Web Development'],
     ['Angular', 'Web Development'],
     ['Node.js', 'Web Development'],
     ['Express', 'Web Development'],
-    ['HTML5', 'Web Development'],
     ['HTML', 'Web Development'],
-    ['CSS3', 'Web Development'],
     ['CSS', 'Web Development'],
     ['Tailwind CSS', 'Web Development'],
-    ['Tailwind', 'Web Development'],
     ['Bootstrap', 'Web Development'],
     ['GraphQL', 'Web Development'],
     ['REST API', 'Web Development'],
@@ -284,12 +280,20 @@ function extractEducation(eduLines = []) {
     if (current && (current.institution || current.degree)) {
         entries.push(current);
     }
-    return entries.map((e) => ({
-        ...e,
-        institution: e.institution || 'University / College',
-        degree: e.degree || 'Degree',
-        fieldOfStudy: e.fieldOfStudy || 'Computer Science',
-    }));
+    return entries.map((e) => {
+        const degree = e.degree || 'Degree';
+        const hasFieldInDegree = /\b(computer science|physical science|information technology|software|engineering|mathematics|physics|commerce|arts|data science|ai|economics)\b/i.test(degree);
+        let fieldOfStudy = e.fieldOfStudy || '';
+        if (!fieldOfStudy && !hasFieldInDegree) {
+            fieldOfStudy = 'Computer Science';
+        }
+        return {
+            ...e,
+            institution: e.institution || 'University / College',
+            degree,
+            fieldOfStudy,
+        };
+    });
 }
 
 function slugifyProject(val) {
@@ -615,8 +619,6 @@ function extractExperience(expLines = []) {
             }
             else if (clean) {
                 current.responsibilities.push(clean);
-                if (!current.description)
-                    current.description = clean;
             }
         }
     }
@@ -625,7 +627,7 @@ function extractExperience(expLines = []) {
     }
     return entries.map((e) => ({
         ...e,
-        description: e.responsibilities[0] || e.description || '',
+        description: e.responsibilities.length > 0 ? '' : (e.description || ''),
     }));
 }
 
@@ -712,6 +714,14 @@ export function parseResumeTextClient(text, pdfLinks = []) {
         ...(linkedinMatch ? [{ platform: 'linkedin', url: `https://linkedin.com/in/${linkedinMatch[1]}`, label: 'LinkedIn' }] : []),
     ];
 
+    const fullSummary = (summaryText || fallbackIntro).replace(/\s+/g, ' ').trim();
+    const firstSentenceMatch = fullSummary.match(/^.{20,240}?[.!?](?:\s|$)/);
+    const shortIntro = firstSentenceMatch
+        ? firstSentenceMatch[0].trim()
+        : fullSummary.length > 220
+            ? `${fullSummary.slice(0, 220).replace(/\s+\S*$/, '').trim()}...`
+            : fullSummary;
+
     return {
         personal: {
             name: candidateName,
@@ -720,8 +730,8 @@ export function parseResumeTextClient(text, pdfLinks = []) {
             email: emailMatch ? emailMatch[0] : '',
             phone: phoneMatch ? phoneMatch[0] : '',
             location: '',
-            shortIntro: (summaryText || fallbackIntro).slice(0, 220),
-            bio: (summaryText || fallbackIntro).slice(0, 480),
+            shortIntro,
+            bio: fullSummary,
             currentEducation: education[0]?.degree || 'Computer Science',
         },
         education,

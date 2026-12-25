@@ -23,9 +23,6 @@ export const ProjectCard = ({ project, variant = 'default', priority = false, })
             <span className="w-2 h-2 rounded-full bg-zinc-300 dark:bg-zinc-700 group-hover:bg-violet-500 transition-colors duration-300 delay-75"/>
             <span className="w-2 h-2 rounded-full bg-zinc-300 dark:bg-zinc-700 group-hover:bg-blue-400 transition-colors duration-300 delay-100"/>
           </div>
-          <span className="font-mono text-[10px] text-zinc-500 dark:text-zinc-500 truncate">
-            harsh.dev/projects/{project.slug}
-          </span>
         </div>
 
         {/* Full-Width Aspect-Video Cover */}
@@ -41,8 +38,6 @@ export const ProjectCard = ({ project, variant = 'default', priority = false, })
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2 font-mono text-xs text-zinc-500 dark:text-zinc-400 min-w-0 truncate">
               <span>{project.displayDate}</span>
-              <span aria-hidden="true">·</span>
-              <span>{project.readingTime}</span>
             </div>
 
             <span aria-hidden="true" className="inline-flex items-center justify-center w-8 h-8 rounded-full border border-zinc-200 dark:border-zinc-800 text-zinc-500 dark:text-zinc-400 group-hover:bg-blue-600 group-hover:border-blue-600 group-hover:text-white group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all duration-300 shrink-0">

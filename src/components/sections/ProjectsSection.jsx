@@ -13,15 +13,9 @@ export const ProjectsSection = ({ projects = [], isLoading = false, }) => {
         {/* Section Header */}
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10 pb-6 border-b border-zinc-200/90 dark:border-zinc-800/90">
           <div className="space-y-2 max-w-xl">
-            <p className="font-mono text-xs font-medium text-blue-600 dark:text-blue-400">
-              Selected Work
-            </p>
             <h2 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-balance text-[#101218] dark:text-[#F4F5F8]">
               Featured Projects
             </h2>
-            <p className="text-sm sm:text-[15px] text-zinc-600 dark:text-zinc-400 leading-relaxed">
-              A curated look at recent builds across full-stack web apps, developer tools, and applied AI.
-            </p>
           </div>
 
           <Link to="/projects" className="inline-flex items-center gap-1.5 font-mono text-xs sm:text-sm font-medium text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 transition-colors whitespace-nowrap self-start sm:self-auto">

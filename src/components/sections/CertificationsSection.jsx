@@ -36,31 +36,27 @@ export const CertificationsSection = ({ certifications = [], isLoading = false }
     return (
         <section
             id="certifications"
-            className="py-20 sm:py-24 bg-[#F8F9FC] dark:bg-[#090A0F] border-b border-zinc-200/90 dark:border-zinc-800/90"
+            className="py-20 sm:py-28 bg-[#FAFAFA] dark:bg-[#0A0A0B] border-b border-zinc-200 dark:border-zinc-800"
         >
             <div className="max-w-[1200px] mx-auto px-5 sm:px-8">
-                <SectionHead
-                    kicker="Verified Learning"
-                    lead="Technical certifications, courses, and skill badges earned across cloud, AI, and software engineering."
-                >
+                <SectionHead>
                     Certifications
                 </SectionHead>
 
                 {isLoading && normalized.length === 0 ? (
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-x-12 divide-y divide-zinc-200 dark:divide-zinc-800 md:divide-y-0">
                         {[0, 1, 2, 3].map((i) => (
                             <div
                                 key={i}
-                                className="rounded-2xl p-6 bg-white dark:bg-[#101219] border border-zinc-200/90 dark:border-zinc-800/90 space-y-3 animate-pulse"
+                                className="py-6 space-y-2.5 animate-pulse md:border-b md:border-zinc-200 dark:md:border-zinc-800"
                             >
                                 <div className="h-4 w-1/3 rounded bg-zinc-200 dark:bg-zinc-800" />
                                 <div className="h-5 w-4/5 rounded bg-zinc-200 dark:bg-zinc-800" />
-                                <div className="h-4 w-2/3 rounded bg-zinc-100 dark:bg-zinc-800/60" />
                             </div>
                         ))}
                     </div>
                 ) : (
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-x-10 divide-y divide-zinc-200/90 dark:divide-zinc-800/90 md:divide-y-0 border-t border-zinc-200/90 dark:border-zinc-800/90">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-x-12 divide-y divide-zinc-200 dark:divide-zinc-800 md:divide-y-0 border-b border-zinc-200 dark:border-zinc-800 md:border-b-0">
                         {normalized.map((cert, idx) => {
                             const metaParts = [
                                 cert.issuingOrganization,
@@ -71,11 +67,11 @@ export const CertificationsSection = ({ certifications = [], isLoading = false }
                             return (
                                 <motion.article
                                     key={cert._key}
-                                    initial={{ opacity: 0, y: 12 }}
+                                    initial={{ opacity: 0, y: 10 }}
                                     whileInView={{ opacity: 1, y: 0 }}
                                     viewport={{ once: true, amount: 0.15 }}
-                                    transition={{ duration: 0.3, delay: Math.min(idx * 0.04, 0.2), ease: [0.16, 1, 0.3, 1] }}
-                                    className="py-6 flex flex-col justify-between gap-3 md:border-b md:border-zinc-200/90 dark:md:border-zinc-800/90"
+                                    transition={{ duration: 0.26, delay: Math.min(idx * 0.04, 0.16), ease: [0.22, 1, 0.36, 1] }}
+                                    className="py-6 flex flex-col justify-between gap-3 md:border-b md:border-zinc-200 dark:md:border-zinc-800"
                                 >
                                     <div className="flex items-start justify-between gap-4">
                                         <div className="min-w-0 flex-1 space-y-1.5">
@@ -84,7 +80,7 @@ export const CertificationsSection = ({ certifications = [], isLoading = false }
                                                     className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0"
                                                     aria-hidden="true"
                                                 />
-                                                <h3 className="font-display text-[17px] leading-snug font-bold tracking-tight text-[#101218] dark:text-[#F4F5F8]">
+                                                <h3 className="font-display text-[17px] leading-snug font-bold tracking-tight text-[#111113] dark:text-[#F4F4F5]">
                                                     {cert.name}
                                                 </h3>
                                             </div>
@@ -98,7 +94,7 @@ export const CertificationsSection = ({ certifications = [], isLoading = false }
                                                                     ·
                                                                 </span>
                                                             )}
-                                                            <span className={pIdx === 0 && cert.issuingOrganization ? 'text-[#101218] dark:text-[#F4F5F8] font-medium' : ''}>
+                                                            <span className={pIdx === 0 && cert.issuingOrganization ? 'text-[#111113] dark:text-[#F4F4F5] font-medium' : ''}>
                                                                 {part}
                                                             </span>
                                                         </React.Fragment>

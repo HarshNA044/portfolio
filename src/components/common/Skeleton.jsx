@@ -6,7 +6,7 @@ export const SkeletonBlock = ({ className = '' }) => (<div aria-hidden="true" cl
  * If the image URL is empty or fails to load, shows a clean skeleton placeholder
  * instead of a fake/dummy poster image.
  */
-export const SkeletonImage = ({ src, alt, className = '', imgClassName = '', loading = 'lazy', showUnavailableLabel = true, fitMode = 'cover', onLoadComplete, }) => {
+export const SkeletonImage = ({ src, alt, className = '', imgClassName = '', loading = 'lazy', showUnavailableLabel = true, fitMode = 'cover', onLoadComplete, onLoadError, }) => {
     const imgRef = useRef(null);
     const trimmedSrc = (src || '').trim();
     const prevSrcRef = useRef(trimmedSrc);
@@ -27,9 +27,10 @@ export const SkeletonImage = ({ src, alt, className = '', imgClassName = '', loa
             }
             else {
                 setFailed(true);
+                onLoadError?.();
             }
         }
-    }, [trimmedSrc, onLoadComplete]);
+    }, [trimmedSrc, onLoadComplete, onLoadError]);
     const showNoImage = !trimmedSrc || failed;
     return (<div className={`relative overflow-hidden bg-zinc-100 dark:bg-[#141722] ${className}`}>
       {/* Loading shimmer (only while a real image URL is actively loading) */}
@@ -51,6 +52,7 @@ export const SkeletonImage = ({ src, alt, className = '', imgClassName = '', loa
                 onLoadComplete?.();
             }} onError={() => {
                 setFailed(true);
+                onLoadError?.();
             }} className={`relative w-full h-full ${fitMode === 'contain' ? 'object-contain' : 'object-cover'} transition-opacity duration-300 ${loaded ? 'opacity-100' : 'opacity-0'} ${imgClassName}`}/>)}
     </div>);
 };

@@ -61,8 +61,10 @@ export const INITIAL_PORTFOLIO_DATA = {
     skills: [
         { id: 'sk-1', name: 'Python', category: 'Programming Languages' },
         { id: 'sk-2', name: 'C++', category: 'Programming Languages' },
-        { id: 'sk-3', name: 'HTML/CSS/JavaScript', category: 'Web Development' },
-        { id: 'sk-4', name: 'React 18', category: 'Web Development' },
+        { id: 'sk-3', name: 'HTML', category: 'Web Development' },
+        { id: 'sk-19', name: 'CSS', category: 'Web Development' },
+        { id: 'sk-20', name: 'JavaScript', category: 'Web Development' },
+        { id: 'sk-4', name: 'React', category: 'Web Development' },
         { id: 'sk-5', name: 'FastAPI', category: 'Web Development' },
         { id: 'sk-6', name: 'SQL', category: 'Databases' },
         { id: 'sk-7', name: 'VS Code', category: 'Developer Tools' },
@@ -85,7 +87,7 @@ export const INITIAL_PORTFOLIO_DATA = {
         },
         {
             category: 'Web Development',
-            items: ['React 18', 'FastAPI', 'HTML/CSS/JavaScript']
+            items: ['React', 'FastAPI', 'HTML', 'CSS', 'JavaScript']
         },
         {
             category: 'Databases',
@@ -133,7 +135,7 @@ export const INITIAL_PORTFOLIO_DATA = {
                 'Designed an intuitive, responsive front-end user experience with multi-tab layout',
                 'Engineered live dynamic preview engine and deployed application to Vercel'
             ],
-            technologies: ['HTML5', 'CSS3', 'JavaScript'],
+            technologies: ['HTML', 'CSS', 'JavaScript'],
             id: 'extracted-exp-1789651434627-1',
             order: 2,
             visible: true
@@ -146,7 +148,7 @@ export const INITIAL_PORTFOLIO_DATA = {
             shortDescription: 'Full-stack digital web portal for event management.',
             detailedDescription: 'Engineered a responsive web portal to manage fests, itineraries, and student inquiries with integrated QR attendance tracking.',
             technologies: [
-                'React 18',
+                'React',
                 'Google AI Studio'
             ],
             thumbnailUrl: '/images/projects/infinitium.jpg',
@@ -196,8 +198,8 @@ export const INITIAL_PORTFOLIO_DATA = {
             shortDescription: 'Interactive, browser-based source code evaluation tool.',
             detailedDescription: 'Constructed a tabbed dynamic viewport engine for real-time front-end script execution with isolated iframe sandbox.',
             technologies: [
-                'HTML5',
-                'CSS3',
+                'HTML',
+                'CSS',
                 'JavaScript'
             ],
             thumbnailUrl: '/images/projects/web_code_editor.jpg',
