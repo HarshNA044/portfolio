@@ -416,12 +416,16 @@ app.post('/api/media/upload', (req, res) => {
 app.get('/api/resume/download-active', (req, res) => {
     const isInline = req.query.inline === '1' || req.query.inline === 'true';
     const sendResume = (filePath, fileName) => {
-        const safeName = String(fileName || 'Resume.pdf').replace(/["\r\n]/g, '');
+        const cleaned = String(fileName || 'Resume.pdf').replace(/["\r\n]/g, '').trim() || 'Resume.pdf';
+        const safeName = cleaned.toLowerCase().endsWith('.pdf') ? cleaned : `${cleaned}.pdf`;
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+        res.setHeader('Cache-Control', 'no-store');
         if (isInline) {
             res.setHeader('Content-Type', 'application/pdf');
             res.setHeader('Content-Disposition', `inline; filename="${safeName}"`);
             return res.sendFile(filePath);
         }
+        res.setHeader('Content-Type', 'application/pdf');
         return res.download(filePath, safeName);
     };
     const data = getPortfolioData();

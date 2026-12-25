@@ -119,15 +119,15 @@ export const HeroSection = ({
                         initial={{ opacity: 0, y: 12 }}
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ duration: 0.3, delay: 0.36, ease: EASE_OUT }}
-                        className="flex flex-wrap items-center justify-center gap-3 pt-1"
+                        className="flex flex-nowrap items-center justify-center gap-2 sm:gap-3 pt-1 w-full max-w-full"
                     >
                         <Link
                             to="/projects"
-                            className="group inline-flex items-center gap-2 px-6 py-3 rounded-lg bg-[#111113] hover:bg-blue-600 dark:bg-[#F4F4F5] dark:hover:bg-blue-500 text-white dark:text-[#0A0A0B] dark:hover:text-white font-semibold text-sm transition-colors duration-200 whitespace-nowrap"
+                            className="group inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-6 py-2.5 sm:py-3 rounded-lg bg-[#111113] hover:bg-blue-600 dark:bg-[#F4F4F5] dark:hover:bg-blue-500 text-white dark:text-[#0A0A0B] dark:hover:text-white font-semibold text-xs sm:text-sm transition-colors duration-200 whitespace-nowrap shrink-0"
                         >
                             <span>View Projects</span>
                             <ArrowRight
-                                className="w-4 h-4 transition-transform duration-200 ease-out group-hover:translate-x-1"
+                                className="w-3.5 h-3.5 sm:w-4 sm:h-4 transition-transform duration-200 ease-out group-hover:translate-x-1 shrink-0"
                                 aria-hidden="true"
                             />
                         </Link>
@@ -135,9 +135,9 @@ export const HeroSection = ({
                         <button
                             type="button"
                             onClick={handleDownloadResume}
-                            className="inline-flex items-center gap-2 px-6 py-3 rounded-lg bg-[#FAFAFA] dark:bg-[#0A0A0B] hover:bg-zinc-100 dark:hover:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 text-[#111113] dark:text-[#F4F4F5] font-semibold text-sm transition-colors duration-200 whitespace-nowrap"
+                            className="inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-6 py-2.5 sm:py-3 rounded-lg bg-[#FAFAFA] dark:bg-[#0A0A0B] hover:bg-zinc-100 dark:hover:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 text-[#111113] dark:text-[#F4F4F5] font-semibold text-xs sm:text-sm transition-colors duration-200 whitespace-nowrap shrink-0"
                         >
-                            <Download className="w-4 h-4" aria-hidden="true" />
+                            <Download className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" aria-hidden="true" />
                             <span>Download Resume</span>
                         </button>
                     </motion.div>
