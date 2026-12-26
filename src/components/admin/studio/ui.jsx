@@ -1,53 +1,15 @@
 import React, { useRef, useState } from 'react';
 import { Upload, X, Image as ImageIcon, Loader2, Check, AlertCircle } from 'lucide-react';
+import { readImageFileAsCompressedDataUrl } from '../../../utils/imageCompression';
 /**
- * Converts an image file into a compact base64 data URL so uploaded covers,
- * screenshots, and logos persist cleanly inside portfolio data and localStorage.
+ * Converts an image file into a compact WebP/JPEG/PNG data URL so uploaded covers,
+ * screenshots, and logos persist cleanly in Firebase Firestore and across Vercel refreshes.
  */
-export const readImageAsDataUrl = (file, maxDim = 1280) => {
-    return new Promise((resolve) => {
-        const reader = new FileReader();
-        reader.onload = (e) => {
-            const result = e.target?.result;
-            if (!result)
-                return resolve('');
-            const isSvg = file.type === 'image/svg+xml' || file.name.toLowerCase().endsWith('.svg');
-            if (isSvg && result.length < 180000) {
-                return resolve(result);
-            }
-            const img = new Image();
-            img.onload = () => {
-                let { width, height } = img;
-                if (!width || !height)
-                    return resolve(result);
-                if (width > maxDim || height > maxDim) {
-                    if (width > height) {
-                        height = Math.round((height * maxDim) / width);
-                        width = maxDim;
-                    }
-                    else {
-                        width = Math.round((width * maxDim) / height);
-                        height = maxDim;
-                    }
-                }
-                const canvas = document.createElement('canvas');
-                canvas.width = width;
-                canvas.height = height;
-                const ctx = canvas.getContext('2d');
-                if (ctx) {
-                    ctx.drawImage(img, 0, 0, width, height);
-                    const mime = file.type === 'image/png' || isSvg ? 'image/png' : 'image/jpeg';
-                    resolve(canvas.toDataURL(mime, mime === 'image/jpeg' ? 0.86 : 0.92));
-                }
-                else {
-                    resolve(result);
-                }
-            };
-            img.onerror = () => resolve(result);
-            img.src = result;
-        };
-        reader.onerror = () => resolve('');
-        reader.readAsDataURL(file);
+export const readImageAsDataUrl = (file, maxDim = 1280, maxChars = 320000, preserveAlpha = false) => {
+    return readImageFileAsCompressedDataUrl(file, {
+        maxDim,
+        maxChars,
+        preserveAlpha: preserveAlpha || maxDim <= 320,
     });
 };
 export const SectionCard = ({ title, description, action, children, className = '' }) => (<section className={`rounded-2xl border border-zinc-200/90 dark:border-zinc-800/90 bg-white dark:bg-[#101219] overflow-hidden ${className}`}>
@@ -93,18 +55,27 @@ export const Toggle = ({ checked, onChange, label, description }) => (<button ty
       <span className={`inline-block h-4 w-4 rounded-full bg-white shadow-sm transition-transform ${checked ? 'translate-x-6' : 'translate-x-1'}`}/>
     </span>
   </button>);
-export const ImageUploader = ({ value = '', onChange, label, hint, maxDim = 1280, aspect = 'video', placeholder = 'https://... or upload an image', }) => {
+export const ImageUploader = ({ value = '', onChange, label, hint, maxDim = 1280, maxChars = 320000, aspect = 'video', placeholder = 'https://... or upload an image', }) => {
     const fileRef = useRef(null);
     const [uploading, setUploading] = useState(false);
+    const [uploadError, setUploadError] = useState('');
     const handleFile = async (e) => {
         const file = e.target.files?.[0];
         if (!file)
             return;
         setUploading(true);
+        setUploadError('');
         try {
-            const dataUrl = await readImageAsDataUrl(file, maxDim);
-            if (dataUrl)
+            const dataUrl = await readImageAsDataUrl(file, maxDim, maxChars, aspect === 'square');
+            if (!dataUrl) {
+                setUploadError('Could not process this image. Please try a JPG, PNG, or WebP file.');
+            }
+            else if (dataUrl.startsWith('data:') && dataUrl.length > 390000) {
+                setUploadError('Image is still too large to store in the database. Please try a smaller image or paste a URL.');
+            }
+            else {
                 onChange(dataUrl);
+            }
         }
         finally {
             setUploading(false);
@@ -120,7 +91,7 @@ export const ImageUploader = ({ value = '', onChange, label, hint, maxDim = 1280
         <div className={`${previewClass} rounded-xl border border-zinc-200/90 dark:border-zinc-800/90 bg-zinc-100/80 dark:bg-[#141722] overflow-hidden shrink-0 flex items-center justify-center relative group`}>
           {value ? (<>
               <img src={value} alt="Preview" className={`w-full h-full ${aspect === 'square' ? 'object-contain p-1.5' : 'object-cover'}`}/>
-              <button type="button" onClick={() => onChange('')} title="Remove image" className="absolute top-1.5 right-1.5 p-1 rounded-lg bg-zinc-950/75 text-white hover:bg-red-600 transition-colors cursor-pointer">
+              <button type="button" onClick={() => { setUploadError(''); onChange(''); }} title="Remove image" className="absolute top-1.5 right-1.5 p-1 rounded-lg bg-zinc-950/75 text-white hover:bg-red-600 transition-colors cursor-pointer">
                 <X className="w-3.5 h-3.5"/>
               </button>
             </>) : (<ImageIcon className="w-5 h-5 text-zinc-400 dark:text-zinc-600"/>)}
@@ -128,19 +99,23 @@ export const ImageUploader = ({ value = '', onChange, label, hint, maxDim = 1280
 
         <div className="flex-1 w-full space-y-2">
           <div className="flex flex-col sm:flex-row gap-2">
-            <TextInput value={value.startsWith('data:') ? '' : value} onChange={(e) => onChange(e.target.value)} placeholder={value.startsWith('data:')
+            <TextInput value={value.startsWith('data:') ? '' : value} onChange={(e) => { setUploadError(''); onChange(e.target.value); }} placeholder={value.startsWith('data:')
             ? 'Uploaded image (paste URL to replace)'
             : placeholder} mono/>
             <button type="button" onClick={() => fileRef.current?.click()} disabled={uploading} className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-zinc-200/90 dark:border-zinc-800/90 bg-white dark:bg-[#141722] hover:border-blue-500/60 hover:text-blue-600 dark:hover:text-blue-400 text-[13px] font-medium text-[#101218] dark:text-[#F4F5F8] transition-colors shrink-0 cursor-pointer disabled:opacity-60">
               {uploading ? (<Loader2 className="w-4 h-4 animate-spin"/>) : (<Upload className="w-4 h-4"/>)}
-              <span>{uploading ? 'Processing' : 'Upload'}</span>
+              <span>{uploading ? 'Optimizing' : 'Upload'}</span>
             </button>
             <input ref={fileRef} type="file" accept="image/*" onChange={handleFile} className="hidden"/>
           </div>
           {hint && <p className="text-[12px] text-zinc-500">{hint}</p>}
-          {value.startsWith('data:') && (<div className="flex items-center gap-2 text-[11.5px] font-mono text-emerald-600 dark:text-emerald-400">
+          {uploadError && (<div className="flex items-center gap-2 text-[11.5px] font-mono text-red-600 dark:text-red-400">
+              <AlertCircle className="w-3.5 h-3.5 shrink-0"/>
+              <span>{uploadError}</span>
+            </div>)}
+          {value.startsWith('data:') && !uploadError && (<div className="flex items-center gap-2 text-[11.5px] font-mono text-emerald-600 dark:text-emerald-400">
               <Check className="w-3.5 h-3.5"/>
-              <span>Embedded image ready ({Math.round(value.length / 1024)} KB)</span>
+              <span>Image ready ({Math.round(value.length / 1024)} KB) — click Save to publish</span>
             </div>)}
         </div>
       </div>

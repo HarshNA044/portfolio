@@ -95,63 +95,12 @@ export const AboutSection = ({
         >
             <div className="max-w-[1200px] mx-auto px-5 sm:px-8 space-y-12">
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-16 items-start">
-                    {/* Left Column: About Heading, Education, Full Bio & Metadata */}
+                    {/* Left Column: About Heading, Full Bio & Role / Focus / Education */}
                     <div className="lg:col-span-5 space-y-7">
                         <div className="space-y-4">
                             <h2 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-[#111113] dark:text-[#F4F4F5]">
                                 About
                             </h2>
-
-                            {educationItems.length > 0 && (
-                                <div className="space-y-3">
-                                    <h3 className="font-display text-lg font-bold tracking-tight text-[#111113] dark:text-[#F4F4F5]">
-                                        Education
-                                    </h3>
-                                    <div className="divide-y divide-zinc-200 dark:divide-zinc-800 border-t border-zinc-200 dark:border-zinc-800">
-                                        {educationItems.map((edu) => {
-                                            const subParts = [edu.institution, edu.location].filter(Boolean);
-                                            return (
-                                                <div key={edu.id} className="py-3.5 space-y-1.5">
-                                                    <div className="flex flex-wrap items-baseline justify-between gap-2">
-                                                        <h4 className="font-display text-[15.5px] font-semibold text-[#111113] dark:text-[#F4F4F5]">
-                                                            {edu.title}
-                                                        </h4>
-                                                        {edu.period && (
-                                                            <span className="font-mono text-[11.5px] text-zinc-500 dark:text-zinc-400 tabular-nums whitespace-nowrap">
-                                                                {edu.period}
-                                                            </span>
-                                                        )}
-                                                    </div>
-
-                                                    {subParts.length > 0 && (
-                                                        <p className="text-sm text-zinc-600 dark:text-zinc-400">
-                                                            {subParts.join(' · ')}
-                                                        </p>
-                                                    )}
-
-                                                    {edu.grade && (
-                                                        <p className="font-mono text-xs text-zinc-600 dark:text-zinc-400 font-medium">
-                                                            {edu.grade}
-                                                        </p>
-                                                    )}
-
-                                                    {edu.description && (
-                                                        <p className="text-sm text-zinc-600 dark:text-zinc-400 leading-relaxed pt-0.5">
-                                                            {edu.description}
-                                                        </p>
-                                                    )}
-
-                                                    {edu.coursework.length > 0 && (
-                                                        <p className="text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed pt-0.5">
-                                                            Coursework: {edu.coursework.join(' · ')}
-                                                        </p>
-                                                    )}
-                                                </div>
-                                            );
-                                        })}
-                                    </div>
-                                </div>
-                            )}
 
                             <p className="text-[15.5px] sm:text-base text-zinc-600 dark:text-zinc-400 leading-[1.8]">
                                 {bioText}
@@ -176,6 +125,57 @@ export const AboutSection = ({
                                     {focus}
                                 </dd>
                             </div>
+
+                            {educationItems.length > 0 && (
+                                <div className="py-3.5 flex flex-col gap-2.5">
+                                    <dt className="font-mono text-[11px] uppercase tracking-wider text-zinc-500">
+                                        Education
+                                    </dt>
+                                    <dd className="space-y-3">
+                                        {educationItems.map((edu) => {
+                                            const subParts = [edu.institution, edu.location].filter(Boolean);
+                                            return (
+                                                <div key={edu.id} className="space-y-1">
+                                                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                                                        <span className="text-sm font-semibold text-[#111113] dark:text-[#F4F4F5]">
+                                                            {edu.title}
+                                                        </span>
+                                                        {edu.period && (
+                                                            <span className="font-mono text-[11px] text-zinc-500 dark:text-zinc-400 tabular-nums whitespace-nowrap">
+                                                                {edu.period}
+                                                            </span>
+                                                        )}
+                                                    </div>
+
+                                                    {subParts.length > 0 && (
+                                                        <p className="text-[13px] text-zinc-600 dark:text-zinc-400">
+                                                            {subParts.join(' · ')}
+                                                        </p>
+                                                    )}
+
+                                                    {edu.grade && (
+                                                        <p className="font-mono text-xs text-zinc-600 dark:text-zinc-400 font-medium">
+                                                            {edu.grade}
+                                                        </p>
+                                                    )}
+
+                                                    {edu.description && (
+                                                        <p className="text-[13px] text-zinc-600 dark:text-zinc-400 leading-relaxed pt-0.5">
+                                                            {edu.description}
+                                                        </p>
+                                                    )}
+
+                                                    {edu.coursework.length > 0 && (
+                                                        <p className="text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed pt-0.5">
+                                                            Coursework: {edu.coursework.join(' · ')}
+                                                        </p>
+                                                    )}
+                                                </div>
+                                            );
+                                        })}
+                                    </dd>
+                                </div>
+                            )}
                         </dl>
                     </div>
 

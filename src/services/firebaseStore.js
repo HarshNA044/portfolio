@@ -1,5 +1,6 @@
 import { collection, doc, getDoc, getDocs, limit, query, serverTimestamp, setDoc, writeBatch } from 'firebase/firestore';
 import { auth, db, ADMIN_EMAIL, OperationType, handleFirestoreError } from '../firebase';
+import { compressImageDataUrl } from '../utils/imageCompression';
 
 const SITE_DOC_PATH = 'site/portfolio';
 const PROJECTS_COLLECTION = 'projects';
@@ -67,9 +68,11 @@ export async function checkAdminStatus(user = auth.currentUser) {
 
 function sanitizeProjectForFirestore(rawProject, uid, index) {
     const id = sanitizeId(rawProject.id || rawProject.slug || rawProject.title, `proj-${index}`);
-    const thumb = typeof rawProject.thumbnailUrl === 'string' && rawProject.thumbnailUrl.length <= 390000
-        ? rawProject.thumbnailUrl
-        : '';
+    const rawThumb = typeof rawProject.thumbnailUrl === 'string' ? rawProject.thumbnailUrl : '';
+    if (rawThumb.length > 395000) {
+        throw new Error(`Cover image for "${rawProject.title || 'project'}" is too large for database storage (${Math.round(rawThumb.length / 1024)} KB). Please re-upload a smaller image or paste an image URL.`);
+    }
+    const thumb = rawThumb;
 
     const docData = {
         id,
@@ -300,7 +303,50 @@ export async function savePortfolioToFirestore(fullData) {
         resumes: preparedResumes,
     };
 
-    const incomingProjects = Array.isArray(preparedData.projects) ? preparedData.projects : [];
+    const rawProjects = Array.isArray(preparedData.projects) ? preparedData.projects : [];
+    const incomingProjects = [];
+    for (const p of rawProjects) {
+        const nextThumb = (typeof p?.thumbnailUrl === 'string' && p.thumbnailUrl.startsWith('data:') && p.thumbnailUrl.length > 320000)
+            ? await compressImageDataUrl(p.thumbnailUrl, { maxDim: 1280, maxChars: 320000 })
+            : p?.thumbnailUrl;
+
+        const nextImages = Array.isArray(p?.images)
+            ? await Promise.all(p.images.map((u) => (typeof u === 'string' && u.startsWith('data:') && u.length > 220000)
+                ? compressImageDataUrl(u, { maxDim: 1120, maxChars: 220000 })
+                : u))
+            : p?.images;
+
+        const nextScreenshots = Array.isArray(p?.screenshots)
+            ? await Promise.all(p.screenshots.map(async (s) => ({
+                ...s,
+                src: (typeof s?.src === 'string' && s.src.startsWith('data:') && s.src.length > 220000)
+                    ? await compressImageDataUrl(s.src, { maxDim: 1120, maxChars: 220000 })
+                    : (s?.src || ''),
+            })))
+            : p?.screenshots;
+
+        const nextSections = Array.isArray(p?.sections)
+            ? await Promise.all(p.sections.map(async (sec) => ({
+                ...sec,
+                blocks: Array.isArray(sec?.blocks)
+                    ? await Promise.all(sec.blocks.map(async (blk) => {
+                        if (blk?.type === 'image' && typeof blk.src === 'string' && blk.src.startsWith('data:') && blk.src.length > 220000) {
+                            return { ...blk, src: await compressImageDataUrl(blk.src, { maxDim: 1120, maxChars: 220000 }) };
+                        }
+                        return blk;
+                    }))
+                    : [],
+            })))
+            : p?.sections;
+
+        incomingProjects.push({
+            ...p,
+            thumbnailUrl: nextThumb,
+            images: nextImages,
+            screenshots: nextScreenshots,
+            sections: nextSections,
+        });
+    }
     const sanitizedProjects = incomingProjects.map((p, idx) => sanitizeProjectForFirestore(p, uid, idx));
     const incomingIds = new Set(sanitizedProjects.map((p) => p.id));
 

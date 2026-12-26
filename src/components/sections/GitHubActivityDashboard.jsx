@@ -83,7 +83,14 @@ export const GitHubActivityDashboard = ({ profile, embedded = false, }) => {
     }, [username, loadActivity]);
     useEffect(() => {
         if (heatmapView === '12-months' && heatmapScrollRef.current) {
-            heatmapScrollRef.current.scrollLeft = 0;
+            const el = heatmapScrollRef.current;
+            if (window.innerWidth < 640) {
+                // On mobile, scroll to the most recent months right away
+                el.scrollLeft = Math.max(0, el.scrollWidth - el.clientWidth);
+            }
+            else {
+                el.scrollLeft = 0;
+            }
         }
     }, [heatmapView, data]);
     const topLanguages = useMemo(() => {
@@ -226,24 +233,22 @@ export const GitHubActivityDashboard = ({ profile, embedded = false, }) => {
             return dateStr;
         }
     };
-    return (<div className={embedded ? 'h-full' : 'mt-8 w-full'}>
-      <div className="h-full rounded-2xl surface-card p-5 sm:p-6 text-zinc-900 dark:text-zinc-100 flex flex-col justify-between">
+    return (<div className={embedded ? 'h-full' : 'mt-6 sm:mt-8 w-full'}>
+      <div className="h-full rounded-2xl surface-card p-4 sm:p-6 text-zinc-900 dark:text-zinc-100 flex flex-col justify-between overflow-hidden">
         {/* Header */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-zinc-200 dark:border-zinc-800">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 flex items-center justify-center text-zinc-700 dark:text-zinc-300 shrink-0">
+        <div className="flex items-center justify-between gap-2.5 pb-3.5 sm:pb-4 border-b border-zinc-200 dark:border-zinc-800">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 flex items-center justify-center text-zinc-700 dark:text-zinc-300 shrink-0">
               <Github className="w-4 h-4"/>
             </div>
-            <div className="flex items-baseline gap-2.5 flex-wrap">
-              <span className="text-base font-bold text-zinc-900 dark:text-zinc-100 tracking-tight font-display">
-                GitHub Activity
-              </span>
-            </div>
+            <span className="text-sm sm:text-base font-bold text-zinc-900 dark:text-zinc-100 tracking-tight font-display truncate">
+              GitHub Activity
+            </span>
           </div>
 
-          <a href={data?.user?.htmlUrl || `https://github.com/${username}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-zinc-50 dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 border border-zinc-200 dark:border-zinc-800 hover:border-zinc-400 dark:hover:border-zinc-600 text-zinc-800 dark:text-zinc-200 text-xs font-medium transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
-            <span>@{data?.user?.login || username}</span>
-            <ExternalLink className="w-3.5 h-3.5 text-zinc-500 dark:text-zinc-400 shrink-0"/>
+          <a href={data?.user?.htmlUrl || `https://github.com/${username}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 rounded-lg bg-zinc-50 dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 border border-zinc-200 dark:border-zinc-800 hover:border-zinc-400 dark:hover:border-zinc-600 text-zinc-800 dark:text-zinc-200 text-[11px] sm:text-xs font-medium transition-colors whitespace-nowrap shrink-0 max-w-[145px] sm:max-w-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400">
+            <span className="truncate">@{data?.user?.login || username}</span>
+            <ExternalLink className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-zinc-500 dark:text-zinc-400 shrink-0"/>
           </a>
         </div>
 
@@ -260,12 +265,12 @@ export const GitHubActivityDashboard = ({ profile, embedded = false, }) => {
           </div>)}
 
         {/* Error State */}
-        {error && !data && (<div className="py-6 flex items-center justify-between gap-3 text-xs">
-            <div className="flex items-center gap-2 text-zinc-600 dark:text-zinc-300">
+        {error && !data && (<div className="py-5 sm:py-6 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="flex items-center gap-2 text-zinc-600 dark:text-zinc-300 min-w-0">
               <AlertCircle className="w-4 h-4 text-zinc-600 dark:text-zinc-400 shrink-0"/>
               <span>{error}</span>
             </div>
-            <button type="button" onClick={() => loadActivity(username)} className="px-3 py-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:border-blue-500 text-zinc-900 dark:text-zinc-100 font-medium transition-colors cursor-pointer">
+            <button type="button" onClick={() => loadActivity(username)} className="px-3 py-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:border-zinc-400 text-zinc-900 dark:text-zinc-100 font-medium transition-colors cursor-pointer shrink-0">
               Retry
             </button>
           </div>)}
@@ -273,58 +278,58 @@ export const GitHubActivityDashboard = ({ profile, embedded = false, }) => {
         {/* Main Content */}
         {data && (<div className="space-y-4 pt-4">
             {/* 4 Metric Tiles */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div className="p-3 rounded-xl bg-zinc-50 dark:bg-zinc-950/60 border border-zinc-200 dark:border-zinc-800 flex items-center gap-3">
-                <div className="w-8 h-8 rounded-lg bg-zinc-200/70 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 flex items-center justify-center shrink-0">
-                  <Flame className="w-4 h-4"/>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
+              <div className="p-2.5 sm:p-3 rounded-xl bg-zinc-50 dark:bg-zinc-950/60 border border-zinc-200 dark:border-zinc-800 flex items-center gap-2 sm:gap-3 min-w-0">
+                <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-zinc-200/70 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 flex items-center justify-center shrink-0">
+                  <Flame className="w-3.5 h-3.5 sm:w-4 sm:h-4"/>
                 </div>
                 <div className="min-w-0">
-                  <div className="text-lg font-bold font-display text-zinc-900 dark:text-zinc-100 tabular-nums leading-tight truncate">
+                  <div className="text-base sm:text-lg font-bold font-display text-zinc-900 dark:text-zinc-100 tabular-nums leading-tight truncate">
                     {data.stats.totalCommitsLastYear.toLocaleString()}
                   </div>
-                  <div className="text-[11px] text-zinc-500 dark:text-zinc-400 font-medium truncate">
+                  <div className="text-[10.5px] sm:text-[11px] text-zinc-500 dark:text-zinc-400 font-medium truncate">
                     Contributions
                   </div>
                 </div>
               </div>
 
-              <div className="p-3 rounded-xl bg-zinc-50 dark:bg-zinc-950/60 border border-zinc-200 dark:border-zinc-800 flex items-center gap-3">
-                <div className="w-8 h-8 rounded-lg bg-zinc-200/70 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 flex items-center justify-center shrink-0">
-                  <BookOpen className="w-4 h-4"/>
+              <div className="p-2.5 sm:p-3 rounded-xl bg-zinc-50 dark:bg-zinc-950/60 border border-zinc-200 dark:border-zinc-800 flex items-center gap-2 sm:gap-3 min-w-0">
+                <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-zinc-200/70 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 flex items-center justify-center shrink-0">
+                  <BookOpen className="w-3.5 h-3.5 sm:w-4 sm:h-4"/>
                 </div>
                 <div className="min-w-0">
-                  <div className="text-lg font-bold font-display text-zinc-900 dark:text-zinc-100 tabular-nums leading-tight truncate">
+                  <div className="text-base sm:text-lg font-bold font-display text-zinc-900 dark:text-zinc-100 tabular-nums leading-tight truncate">
                     {data.user?.publicRepos || data.stats.totalRepos}
                   </div>
-                  <div className="text-[11px] text-zinc-500 dark:text-zinc-400 font-medium truncate">
+                  <div className="text-[10.5px] sm:text-[11px] text-zinc-500 dark:text-zinc-400 font-medium truncate">
                     Repositories
                   </div>
                 </div>
               </div>
 
-              <div className="p-3 rounded-xl bg-zinc-50 dark:bg-zinc-950/60 border border-zinc-200 dark:border-zinc-800 flex items-center gap-3">
-                <div className="w-8 h-8 rounded-lg bg-zinc-200/70 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 flex items-center justify-center shrink-0">
-                  <Star className="w-4 h-4"/>
+              <div className="p-2.5 sm:p-3 rounded-xl bg-zinc-50 dark:bg-zinc-950/60 border border-zinc-200 dark:border-zinc-800 flex items-center gap-2 sm:gap-3 min-w-0">
+                <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-zinc-200/70 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 flex items-center justify-center shrink-0">
+                  <Star className="w-3.5 h-3.5 sm:w-4 sm:h-4"/>
                 </div>
                 <div className="min-w-0">
-                  <div className="text-lg font-bold font-display text-zinc-900 dark:text-zinc-100 tabular-nums leading-tight truncate">
+                  <div className="text-base sm:text-lg font-bold font-display text-zinc-900 dark:text-zinc-100 tabular-nums leading-tight truncate">
                     {data.stats.totalStars}
                   </div>
-                  <div className="text-[11px] text-zinc-500 dark:text-zinc-400 font-medium truncate">
+                  <div className="text-[10.5px] sm:text-[11px] text-zinc-500 dark:text-zinc-400 font-medium truncate">
                     Stars
                   </div>
                 </div>
               </div>
 
-              <div className="p-3 rounded-xl bg-zinc-50 dark:bg-zinc-950/60 border border-zinc-200 dark:border-zinc-800 flex items-center gap-3">
-                <div className="w-8 h-8 rounded-lg bg-zinc-200/70 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 flex items-center justify-center shrink-0">
-                  <GitFork className="w-4 h-4"/>
+              <div className="p-2.5 sm:p-3 rounded-xl bg-zinc-50 dark:bg-zinc-950/60 border border-zinc-200 dark:border-zinc-800 flex items-center gap-2 sm:gap-3 min-w-0">
+                <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-zinc-200/70 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 flex items-center justify-center shrink-0">
+                  <GitFork className="w-3.5 h-3.5 sm:w-4 sm:h-4"/>
                 </div>
                 <div className="min-w-0">
-                  <div className="text-lg font-bold font-display text-zinc-900 dark:text-zinc-100 tabular-nums leading-tight truncate">
+                  <div className="text-base sm:text-lg font-bold font-display text-zinc-900 dark:text-zinc-100 tabular-nums leading-tight truncate">
                     {data.stats.totalForks}
                   </div>
-                  <div className="text-[11px] text-zinc-500 dark:text-zinc-400 font-medium truncate">
+                  <div className="text-[10.5px] sm:text-[11px] text-zinc-500 dark:text-zinc-400 font-medium truncate">
                     Forks
                   </div>
                 </div>
@@ -332,12 +337,12 @@ export const GitHubActivityDashboard = ({ profile, embedded = false, }) => {
             </div>
 
             {/* Language Distribution */}
-            {topLanguages.length > 0 && (<div className="p-3.5 rounded-xl bg-zinc-50 dark:bg-zinc-950/60 border border-zinc-200 dark:border-zinc-800 space-y-2.5">
-                <div className="flex items-center justify-between text-xs">
+            {topLanguages.length > 0 && (<div className="p-3 sm:p-3.5 rounded-xl bg-zinc-50 dark:bg-zinc-950/60 border border-zinc-200 dark:border-zinc-800 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs">
                   <span className="text-zinc-700 dark:text-zinc-300 font-medium">
                     Language Distribution
                   </span>
-                  <span className="text-zinc-500 dark:text-zinc-400 font-mono text-[11px]">
+                  <span className="text-zinc-500 dark:text-zinc-400 font-mono text-[10.5px] sm:text-[11px]">
                     {hoveredLanguage ? (<span className="text-zinc-900 dark:text-zinc-100 font-semibold">
                         {hoveredLanguage.name}: {hoveredLanguage.percentage}% ({hoveredLanguage.count} repo{hoveredLanguage.count === 1 ? '' : 's'})
                       </span>) : (<span>
@@ -353,20 +358,20 @@ export const GitHubActivityDashboard = ({ profile, embedded = false, }) => {
                     return (<div key={idx} style={{
                             width: `${Math.max(lang.percentage, 5)}%`,
                             backgroundColor: barColor,
-                        }} onMouseEnter={() => setHoveredLanguage(lang)} onMouseLeave={() => setHoveredLanguage(null)} className={`h-full transition-opacity duration-150 cursor-pointer ${isHovered ? 'opacity-100' : 'opacity-90 hover:opacity-100'}`} title={`${lang.name}: ${lang.percentage}%`}/>);
+                        }} onMouseEnter={() => setHoveredLanguage(lang)} onMouseLeave={() => setHoveredLanguage(null)} onClick={() => setHoveredLanguage(isHovered ? null : lang)} className={`h-full transition-opacity duration-150 cursor-pointer ${isHovered ? 'opacity-100' : 'opacity-90 hover:opacity-100'}`} title={`${lang.name}: ${lang.percentage}%`}/>);
                 })}
                 </div>
 
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+                <div className="flex flex-wrap items-center gap-x-3.5 sm:gap-x-4 gap-y-1.5 text-[11.5px] sm:text-xs">
                   {topLanguages.map((lang, idx) => {
                     const isHovered = hoveredLanguage?.name === lang.name;
                     const dotColor = LANG_PALETTE[idx % LANG_PALETTE.length];
-                    return (<button key={idx} type="button" onMouseEnter={() => setHoveredLanguage(lang)} onMouseLeave={() => setHoveredLanguage(null)} className={`inline-flex items-center gap-1.5 transition-colors cursor-pointer ${isHovered
+                    return (<button key={idx} type="button" onMouseEnter={() => setHoveredLanguage(lang)} onMouseLeave={() => setHoveredLanguage(null)} onClick={() => setHoveredLanguage(isHovered ? null : lang)} className={`inline-flex items-center gap-1.5 transition-colors cursor-pointer ${isHovered
                             ? 'text-zinc-950 dark:text-white font-semibold'
                             : 'text-zinc-600 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white'}`}>
                         <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: dotColor }}/>
                         <span>{lang.name}</span>
-                        <span className="text-zinc-500 dark:text-zinc-400 font-mono text-[11px]">
+                        <span className="text-zinc-500 dark:text-zinc-400 font-mono text-[10.5px] sm:text-[11px]">
                           {lang.percentage}%
                         </span>
                       </button>);
@@ -375,19 +380,19 @@ export const GitHubActivityDashboard = ({ profile, embedded = false, }) => {
               </div>)}
 
             {/* Contribution Heatmap */}
-            <div className="p-3.5 rounded-xl bg-zinc-50 dark:bg-zinc-950/60 border border-zinc-200 dark:border-zinc-800 space-y-3">
+            <div className="p-3 sm:p-3.5 rounded-xl bg-zinc-50 dark:bg-zinc-950/60 border border-zinc-200 dark:border-zinc-800 space-y-2.5 sm:space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                 <span className="text-zinc-900 dark:text-zinc-100 font-medium">
                   Contribution Heatmap
                 </span>
 
                 <div className="inline-flex items-center p-0.5 rounded-lg bg-zinc-200/70 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800">
-                  <button type="button" onClick={() => setHeatmapView('12-months')} className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors whitespace-nowrap cursor-pointer ${heatmapView === '12-months'
+                  <button type="button" onClick={() => setHeatmapView('12-months')} className={`px-2 sm:px-2.5 py-1 rounded-md text-[10.5px] sm:text-[11px] font-medium transition-colors whitespace-nowrap cursor-pointer ${heatmapView === '12-months'
                 ? 'bg-blue-600 dark:bg-blue-500 text-white font-semibold'
                 : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white'}`}>
                     12 Months
                   </button>
-                  <button type="button" onClick={() => setHeatmapView('current-month')} className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors whitespace-nowrap cursor-pointer ${heatmapView === 'current-month'
+                  <button type="button" onClick={() => setHeatmapView('current-month')} className={`px-2 sm:px-2.5 py-1 rounded-md text-[10.5px] sm:text-[11px] font-medium transition-colors whitespace-nowrap cursor-pointer ${heatmapView === 'current-month'
                 ? 'bg-blue-600 dark:bg-blue-500 text-white font-semibold'
                 : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white'}`}>
                     Current Month
@@ -395,18 +400,23 @@ export const GitHubActivityDashboard = ({ profile, embedded = false, }) => {
                 </div>
               </div>
 
-              <div className="text-[11px] font-mono text-zinc-500 dark:text-zinc-400 truncate">
-                {hoveredDay ? (<span className="text-zinc-900 dark:text-zinc-100 font-semibold">
-                    {hoveredDay.count} contribution{hoveredDay.count === 1 ? '' : 's'} on {formatDateDisplay(hoveredDay.date)}
-                  </span>) : heatmapView === 'current-month' ? (<span>
-                    {currentMonthInfo.monthName}: <strong className="text-zinc-900 dark:text-zinc-100">{currentMonthInfo.totalCount}</strong> contributions · {currentMonthInfo.activeDays} active day{currentMonthInfo.activeDays === 1 ? '' : 's'}
-                  </span>) : (<span>
-                    {calendarTotal.toLocaleString()} contributions in {calendarYear} (Jan – Dec)
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[10.5px] sm:text-[11px] font-mono text-zinc-500 dark:text-zinc-400">
+                <span className="truncate">
+                  {hoveredDay ? (<span className="text-zinc-900 dark:text-zinc-100 font-semibold">
+                      {hoveredDay.count} contribution{hoveredDay.count === 1 ? '' : 's'} on {formatDateDisplay(hoveredDay.date)}
+                    </span>) : heatmapView === 'current-month' ? (<span>
+                      {currentMonthInfo.monthName}: <strong className="text-zinc-900 dark:text-zinc-100">{currentMonthInfo.totalCount}</strong> · {currentMonthInfo.activeDays} active day{currentMonthInfo.activeDays === 1 ? '' : 's'}
+                    </span>) : (<span>
+                      {calendarTotal.toLocaleString()} contributions in {calendarYear}
+                    </span>)}
+                </span>
+                {heatmapView === '12-months' && (<span className="sm:hidden text-[10px] text-zinc-400 dark:text-zinc-500 shrink-0">
+                    ← Swipe →
                   </span>)}
               </div>
 
-              {heatmapView === 'current-month' && (<div className="space-y-1.5 pt-0.5">
-                  <div className="grid grid-cols-7 gap-1 sm:gap-1.5 text-center text-[10px] font-mono text-zinc-500 dark:text-zinc-400 select-none pb-0.5">
+              {heatmapView === 'current-month' && (<div className="space-y-1 sm:space-y-1.5 pt-0.5">
+                  <div className="grid grid-cols-7 gap-1 sm:gap-1.5 text-center text-[9.5px] sm:text-[10px] font-mono text-zinc-500 dark:text-zinc-400 select-none pb-0.5">
                     <span>Mon</span>
                     <span>Tue</span>
                     <span>Wed</span>
@@ -420,13 +430,13 @@ export const GitHubActivityDashboard = ({ profile, embedded = false, }) => {
                     {currentMonthInfo.weeks.map((week, wIdx) => (<div key={wIdx} className="grid grid-cols-7 gap-1 sm:gap-1.5">
                         {week.map((day, dIdx) => {
                         if (!day) {
-                            return (<div key={`empty-${wIdx}-${dIdx}`} className="h-8 rounded-md bg-transparent"/>);
+                            return (<div key={`empty-${wIdx}-${dIdx}`} className="h-7 sm:h-8 rounded-md bg-transparent"/>);
                         }
                         const dayNumber = day.date.split('-')[2];
                         const isHovered = hoveredDay?.date === day.date;
                         const hasActivity = (day.count || 0) > 0;
-                        return (<div key={day.date} onMouseEnter={() => setHoveredDay(day)} onMouseLeave={() => setHoveredDay(null)} className={`h-8 rounded-md border flex flex-col items-center justify-center transition-colors duration-150 cursor-pointer ${getCellColor(day.level, day.count)} ${isHovered ? 'ring-1 ring-zinc-900 dark:ring-white' : ''}`} title={`${day.count} contribution${day.count === 1 ? '' : 's'} on ${day.date}`}>
-                              <span className={`text-[10px] font-mono leading-none ${hasActivity
+                        return (<div key={day.date} onMouseEnter={() => setHoveredDay(day)} onMouseLeave={() => setHoveredDay(null)} onClick={() => setHoveredDay(isHovered ? null : day)} className={`h-7 sm:h-8 rounded-md border flex flex-col items-center justify-center transition-colors duration-150 cursor-pointer ${getCellColor(day.level, day.count)} ${isHovered ? 'ring-1 ring-zinc-900 dark:ring-white' : ''}`} title={`${day.count} contribution${day.count === 1 ? '' : 's'} on ${day.date}`}>
+                              <span className={`text-[9.5px] sm:text-[10px] font-mono leading-none ${hasActivity
                                 ? day.level >= 4
                                     ? 'text-white dark:text-zinc-950 font-bold'
                                     : day.level >= 2
@@ -441,7 +451,7 @@ export const GitHubActivityDashboard = ({ profile, embedded = false, }) => {
                   </div>
                 </div>)}
 
-              {heatmapView === '12-months' && (<div ref={heatmapScrollRef} className="overflow-x-auto pb-1 scrollbar-none">
+              {heatmapView === '12-months' && (<div ref={heatmapScrollRef} className="overflow-x-auto pb-1.5 touch-pan-x scrollbar-none">
                   <div className="inline-block min-w-full">
                     <div className="relative flex text-[9px] font-mono text-zinc-500 dark:text-zinc-400 mb-1 ml-5 h-3.5">
                       {yearMonthHeaders.map((m) => (<span key={m.label} style={{ left: `${m.colIndex * 14}px` }} className="absolute top-0 whitespace-nowrap">
@@ -450,7 +460,7 @@ export const GitHubActivityDashboard = ({ profile, embedded = false, }) => {
                     </div>
 
                     <div className="flex items-center gap-1.5">
-                      <div className="flex flex-col gap-1 text-[8px] font-mono text-zinc-500 dark:text-zinc-400 pr-1 leading-none select-none w-3.5">
+                      <div className="flex flex-col gap-1 text-[8px] font-mono text-zinc-500 dark:text-zinc-400 pr-1 leading-none select-none w-3.5 shrink-0">
                         <span className="h-2.5 flex items-center opacity-0">S</span>
                         <span className="h-2.5 flex items-center">M</span>
                         <span className="h-2.5 flex items-center opacity-0">T</span>
@@ -467,7 +477,7 @@ export const GitHubActivityDashboard = ({ profile, embedded = false, }) => {
                             return (<div key={`empty-${wIdx}-${dIdx}`} className="w-2.5 h-2.5 rounded-[2px] opacity-0"/>);
                         }
                         const isHovered = hoveredDay?.date === day.date;
-                        return (<div key={day.date} onMouseEnter={() => setHoveredDay(day)} onMouseLeave={() => setHoveredDay(null)} className={`w-2.5 h-2.5 rounded-[2px] border transition-colors duration-100 cursor-pointer ${getCellColor(day.level, day.count)} ${isHovered ? 'ring-1 ring-zinc-900 dark:ring-white' : ''}`} title={`${day.count} contribution${day.count === 1 ? '' : 's'} on ${day.date}`}/>);
+                        return (<div key={day.date} onMouseEnter={() => setHoveredDay(day)} onMouseLeave={() => setHoveredDay(null)} onClick={() => setHoveredDay(isHovered ? null : day)} className={`w-2.5 h-2.5 rounded-[2px] border transition-colors duration-100 cursor-pointer ${getCellColor(day.level, day.count)} ${isHovered ? 'ring-1 ring-zinc-900 dark:ring-white' : ''}`} title={`${day.count} contribution${day.count === 1 ? '' : 's'} on ${day.date}`}/>);
                     })}
                           </div>))}
                       </div>
@@ -475,7 +485,7 @@ export const GitHubActivityDashboard = ({ profile, embedded = false, }) => {
                   </div>
                 </div>)}
 
-              <div className="flex items-center justify-between pt-2 border-t border-zinc-200 dark:border-zinc-800 text-[10px] text-zinc-500 dark:text-zinc-400">
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-zinc-200 dark:border-zinc-800 text-[10px] text-zinc-500 dark:text-zinc-400">
                 <span>
                   {heatmapView === 'current-month'
                 ? currentMonthInfo.monthName

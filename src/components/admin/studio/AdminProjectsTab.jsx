@@ -415,7 +415,7 @@ export const AdminProjectsTab = ({ data, onChange }) => {
         <SectionCard title="Cover Image & Technologies">
           <div className="space-y-6">
             <div className="space-y-3">
-              <ImageUploader label="Cover Image" value={editingProject.thumbnailUrl || ''} onChange={(url) => updateProject(editingProject.id, { thumbnailUrl: url })} hint="Shown full-bleed inside the project card and across the case-study header."/>
+              <ImageUploader label="Cover Image" value={editingProject.thumbnailUrl || ''} maxDim={1280} maxChars={320000} onChange={(url) => updateProject(editingProject.id, { thumbnailUrl: url })} hint="Shown full-bleed inside the project card and across the case-study header."/>
               <Field label="Cover Alt Text">
                 <TextInput value={editingProject.coverAlt || ''} onChange={(e) => updateProject(editingProject.id, { coverAlt: e.target.value })} placeholder="Describe the cover image for accessibility"/>
               </Field>
@@ -472,7 +472,7 @@ export const AdminProjectsTab = ({ data, onChange }) => {
                       <Trash2 className="w-4 h-4"/>
                     </button>
                   </div>
-                  <ImageUploader value={shot.src} onChange={(url) => {
+                  <ImageUploader value={shot.src} maxDim={1120} maxChars={220000} onChange={(url) => {
                         const next = [...screenshots];
                         next[idx] = { ...shot, src: url };
                         updateProject(editingProject.id, { screenshots: next });
@@ -593,7 +593,7 @@ export const AdminProjectsTab = ({ data, onChange }) => {
                           </div>)}
 
                         {blk.type === 'image' && (<div className="space-y-2">
-                            <ImageUploader value={blk.src} onChange={(url) => updateBlock(secIdx, blkIdx, { ...blk, src: url })}/>
+                            <ImageUploader value={blk.src} maxDim={1120} maxChars={220000} onChange={(url) => updateBlock(secIdx, blkIdx, { ...blk, src: url })}/>
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                               <TextInput placeholder="Alt text" value={blk.alt} onChange={(e) => updateBlock(secIdx, blkIdx, {
                                 ...blk,
