@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { GitHubActivityDashboard } from './GitHubActivityDashboard';
 import { ScrollRevealText } from '../common/ScrollRevealText';
 import { INITIAL_PORTFOLIO_DATA } from '../../data/initialData';
@@ -60,6 +60,18 @@ export const AboutSection = ({
     const bioText = useMemo(() => resolveFullBio(profile), [profile]);
     const role = profile.title || 'Computer Science Student & Developer';
     const focus = profile.focus?.trim() || 'Full-Stack Web, Developer Tools & Applied AI';
+    const uploadedAboutImage = String(profile?.aboutImageUrl || '').trim();
+    const [aboutImgFailed, setAboutImgFailed] = useState(false);
+
+    useEffect(() => {
+        setAboutImgFailed(false);
+    }, [uploadedAboutImage]);
+
+    const showUploadedImage = Boolean(uploadedAboutImage) && !aboutImgFailed;
+    const aboutVisualSrc = showUploadedImage ? uploadedAboutImage : developerCodingImg;
+    const aboutVisualAlt = showUploadedImage
+        ? `${profile?.name || 'Developer'} profile image`
+        : 'Illustration of a man wearing glasses sitting at a desk and coding on a laptop';
 
     const educationItems = useMemo(() => education
         .filter((edu) => edu && (edu.degree || edu.fieldOfStudy || edu.institution))
@@ -83,19 +95,36 @@ export const AboutSection = ({
                 className="py-10 sm:py-14 bg-[#FAFAFA] dark:bg-[#0A0A0B]"
             >
                 <div className="max-w-[1200px] mx-auto px-5 sm:px-8">
-                    <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_380px] gap-8 lg:gap-12 items-start">
-                        <div className="space-y-8 min-w-0">
-                            {/* About Heading & Scroll-Lit Introduction Paragraph */}
-                            <div className="space-y-4">
-                                <h2 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-[#111113] dark:text-[#F4F4F5]">
-                                    About
-                                </h2>
+                    <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_240px] md:grid-cols-[minmax(0,1fr)_300px] lg:grid-cols-[minmax(0,1fr)_380px] sm:grid-rows-[auto_1fr] gap-x-8 lg:gap-x-12 gap-y-6 sm:gap-y-4 items-start">
+                        {/* About Heading */}
+                        <h2 className="sm:col-start-1 sm:row-start-1 font-display text-3xl sm:text-4xl font-bold tracking-tight text-[#111113] dark:text-[#F4F4F5]">
+                            About
+                        </h2>
 
-                                <ScrollRevealText
-                                    text={bioText}
-                                    textClassName="font-display font-normal text-[clamp(17px,1.8vw,22px)] leading-[1.65] text-justify text-[#111113] dark:text-[#F4F4F5]"
+                        {/* About Section Image (Above paragraph on mobile, right column on sm+) */}
+                        <div className="sm:col-start-2 sm:row-start-1 sm:row-span-2 sm:self-center w-full max-w-[340px] sm:max-w-none mx-auto sm:mx-0 sm:justify-self-end">
+                            <div className="overflow-hidden rounded-2xl border border-zinc-200/80 dark:border-zinc-800/80 bg-[#F4F5F7] dark:bg-zinc-900">
+                                <img
+                                    src={aboutVisualSrc}
+                                    alt={aboutVisualAlt}
+                                    referrerPolicy="no-referrer"
+                                    onError={() => {
+                                        if (showUploadedImage) {
+                                            setAboutImgFailed(true);
+                                        }
+                                    }}
+                                    className="w-full aspect-square object-cover block dark:brightness-95"
+                                    loading="lazy"
                                 />
                             </div>
+                        </div>
+
+                        {/* Scroll-Lit Introduction Paragraph & Role / Focus / Education */}
+                        <div className="sm:col-start-1 sm:row-start-2 space-y-8 min-w-0">
+                            <ScrollRevealText
+                                text={bioText}
+                                textClassName="font-display font-normal text-[clamp(17px,1.8vw,22px)] leading-[1.65] text-justify text-[#111113] dark:text-[#F4F4F5]"
+                            />
 
                             {/* Role / Focus / Education */}
                             <dl className="border-t border-b border-zinc-200 dark:border-zinc-800 divide-y divide-zinc-200 dark:divide-zinc-800">
@@ -168,19 +197,6 @@ export const AboutSection = ({
                                     </div>
                                 )}
                             </dl>
-                        </div>
-
-                        {/* Developer Coding Illustration */}
-                        <div className="w-full max-w-[340px] lg:max-w-none mx-auto lg:mx-0 lg:sticky lg:top-24">
-                            <div className="overflow-hidden rounded-2xl border border-zinc-200/80 dark:border-zinc-800/80 bg-[#F4F5F7]">
-                                <img
-                                    src={developerCodingImg}
-                                    alt="Illustration of a man wearing glasses sitting at a desk and coding on a laptop"
-                                    referrerPolicy="no-referrer"
-                                    className="w-full aspect-square object-cover block dark:brightness-95"
-                                    loading="lazy"
-                                />
-                            </div>
                         </div>
                     </div>
                 </div>

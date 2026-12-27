@@ -107,6 +107,16 @@ export const AdminAboutTab = ({ data, onChange }) => {
                             placeholder="Full-Stack Web, Developer Tools & Applied AI"
                         />
                     </Field>
+                    <div className="sm:col-span-2 pt-2 border-t border-zinc-200/70 dark:border-zinc-800/70">
+                        <ImageUploader
+                            label="About Section Image"
+                            value={profile.aboutImageUrl || ''}
+                            onChange={(url) => updateProfile({ aboutImageUrl: url })}
+                            aspect="video"
+                            maxDim={1024}
+                            hint="Optional. If left empty (or removed), the default coding illustration is shown."
+                        />
+                    </div>
                 </div>
             </SectionCard>
 
