@@ -5,6 +5,7 @@ export const DEFAULT_HOME_SECTION_ORDER = [
     'achievements',
     'certifications',
     'about',
+    'experience',
 ];
 
 export const HOME_SECTION_META = {
@@ -29,8 +30,12 @@ export const HOME_SECTION_META = {
         description: 'Verified courses, certifications, and skill badges shown separately on Home.',
     },
     about: {
-        label: 'About & Experience Timeline',
-        description: 'Bio summary, career timeline, and optional GitHub activity dashboard.',
+        label: 'About Section',
+        description: 'Bio introduction, role, focus, education details, and optional GitHub activity.',
+    },
+    experience: {
+        label: 'Experience Section',
+        description: 'Scroll-linked career and experience timeline.',
     },
 };
 

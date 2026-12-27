@@ -17,6 +17,7 @@ import { SkillsSection } from './components/sections/SkillsSection';
 import { AchievementsSection } from './components/sections/AchievementsSection';
 import { CertificationsSection } from './components/sections/CertificationsSection';
 import { AboutSection } from './components/sections/AboutSection';
+import { ExperienceSection } from './components/sections/ExperienceSection';
 import { ProjectsPage } from './components/pages/ProjectsPage';
 import { ProjectDetailPage } from './components/pages/ProjectDetailPage';
 import { Footer } from './components/common/Footer';
@@ -57,6 +58,7 @@ const PortfolioShell = ({ portfolioData, isLoadingPortfolio, isDark, onToggleThe
     const showAchievements = vis?.achievements !== false;
     const showCertifications = vis?.certifications !== false;
     const showAbout = vis?.about !== false;
+    const showExperience = vis?.experience !== false;
     const showGitHub = vis?.githubActivity !== false;
     const showContact = vis?.contact !== false;
     const brandName = portfolioData.settings?.portfolioName?.trim() ||
@@ -85,7 +87,9 @@ const PortfolioShell = ({ portfolioData, isLoadingPortfolio, isDark, onToggleThe
             case 'certifications':
                 return showCertifications ? (<CertificationsSection key="certifications" certifications={portfolioData.certifications} isLoading={isLoadingPortfolio}/>) : null;
             case 'about':
-                return showAbout ? (<AboutSection key="about" profile={portfolioData.profile} experience={portfolioData.experience} education={portfolioData.education} showGitHubActivity={showGitHub}/>) : null;
+                return showAbout ? (<AboutSection key="about" profile={portfolioData.profile} education={portfolioData.education} showGitHubActivity={showGitHub}/>) : null;
+            case 'experience':
+                return showExperience ? (<ExperienceSection key="experience" experience={portfolioData.experience}/>) : null;
             default:
                 return null;
         }
@@ -121,6 +125,10 @@ export function App() {
     const [isInAdminMode, setIsInAdminMode] = useState(false);
     const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
     useEffect(() => {
+        if (!auth) {
+            setIsAdminAuthenticated(false);
+            return undefined;
+        }
         const unsubscribe = onAuthStateChanged(auth, async (user) => {
             if (!user) {
                 setIsAdminAuthenticated(false);

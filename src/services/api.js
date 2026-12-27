@@ -637,7 +637,7 @@ export const api = {
         // 1. Save to Firebase Firestore when signed in as admin (visible on all devices)
         let savedToFirebase = false;
         let firebaseError = null;
-        if (auth.currentUser) {
+        if (auth?.currentUser) {
             try {
                 await savePortfolioToFirestore(normalized);
                 savedToFirebase = true;

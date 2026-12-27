@@ -81,6 +81,10 @@ export const AdminAuthModal = ({
     }, [isOpen, isLoading, onClose]);
 
     const handleGoogleSignIn = async () => {
+        if (!auth || !googleProvider) {
+            setError('Sign-in is unavailable because Firebase environment variables are not configured on this deployment.');
+            return;
+        }
         setIsLoading(true);
         setError(null);
         try {

@@ -1,10 +1,11 @@
 import React, { useCallback, useRef, useState } from 'react';
-import { LayoutDashboard, User, FolderGit2, Cpu, Trophy, Award, Briefcase, FileText, Settings, Save, ExternalLink, LogOut, Sun, Moon, Menu, X, } from 'lucide-react';
+import { LayoutDashboard, User, UserCircle, FolderGit2, Cpu, Trophy, Award, Briefcase, FileText, Settings, Save, ExternalLink, LogOut, Sun, Moon, Menu, X, } from 'lucide-react';
 import { signOut } from 'firebase/auth';
 import { auth } from '../../firebase';
 import { api } from '../../services/api';
 import { AdminOverviewTab } from './studio/AdminOverviewTab';
 import { AdminProfileTab } from './studio/AdminProfileTab';
+import { AdminAboutTab } from './studio/AdminAboutTab';
 import { AdminProjectsTab } from './studio/AdminProjectsTab';
 import { AdminSkillsTab } from './studio/AdminSkillsTab';
 import { AdminAchievementsTab } from './studio/AdminAchievementsTab';
@@ -16,11 +17,12 @@ import { SaveStatusPill } from './studio/ui';
 const NAV_ITEMS = [
     { id: 'overview', label: 'Overview', icon: LayoutDashboard },
     { id: 'profile', label: 'Hero & Profile', icon: User },
+    { id: 'about', label: 'About', icon: UserCircle },
     { id: 'projects', label: 'Projects & Posts', icon: FolderGit2 },
     { id: 'skills', label: 'Skills & Logos', icon: Cpu },
     { id: 'achievements', label: 'Achievements', icon: Trophy },
     { id: 'certifications', label: 'Certifications', icon: Award },
-    { id: 'timeline', label: 'Timeline', icon: Briefcase },
+    { id: 'timeline', label: 'Experience', icon: Briefcase },
     { id: 'resume', label: 'Resume & Import', icon: FileText },
     { id: 'settings', label: 'Settings', icon: Settings },
 ];
@@ -80,7 +82,8 @@ export const AdminDashboard = ({ initialData, onExit, onSaveSuccess, isDark = tr
     };
     const handleLogout = async () => {
         try {
-            await signOut(auth);
+            if (auth)
+                await signOut(auth);
         }
         catch { }
         api.logout();
@@ -210,6 +213,7 @@ export const AdminDashboard = ({ initialData, onExit, onSaveSuccess, isDark = tr
             </div>)}
           {activeTab === 'overview' && (<AdminOverviewTab data={data} onNavigate={selectTab} onExit={onExit}/>)}
           {activeTab === 'profile' && (<AdminProfileTab data={data} onChange={handleUpdate}/>)}
+          {activeTab === 'about' && (<AdminAboutTab data={data} onChange={handleUpdate}/>)}
           {activeTab === 'projects' && (<AdminProjectsTab data={data} onChange={handleUpdate}/>)}
           {activeTab === 'skills' && (<AdminSkillsTab data={data} onChange={handleUpdate}/>)}
           {activeTab === 'achievements' && (<AdminAchievementsTab data={data} onChange={handleUpdate}/>)}

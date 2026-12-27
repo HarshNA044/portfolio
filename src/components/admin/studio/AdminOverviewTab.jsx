@@ -1,5 +1,5 @@
 import React from 'react';
-import { User, FolderGit2, Cpu, Trophy, Award, Briefcase, FileText, Settings, ArrowUpRight, ExternalLink, CheckCircle2, EyeOff, } from 'lucide-react';
+import { User, UserCircle, FolderGit2, Cpu, Trophy, Award, Briefcase, FileText, Settings, ArrowUpRight, ExternalLink, CheckCircle2, EyeOff, } from 'lucide-react';
 import { SectionCard, TabHeader, SecondaryButton } from './ui';
 export const AdminOverviewTab = ({ data, onNavigate, onExit, }) => {
     const cmsProjects = data.projects || [];
@@ -15,7 +15,8 @@ export const AdminOverviewTab = ({ data, onNavigate, onExit, }) => {
         { label: 'Skills', on: vis?.skills !== false },
         { label: 'Achievements', on: vis?.achievements !== false },
         { label: 'Certifications', on: vis?.certifications !== false },
-        { label: 'About & Timeline', on: vis?.about !== false },
+        { label: 'About', on: vis?.about !== false },
+        { label: 'Experience', on: vis?.experience !== false },
         { label: 'GitHub Activity', on: vis?.githubActivity !== false },
         { label: 'Contact & Footer', on: vis?.contact !== false },
     ];
@@ -35,9 +36,9 @@ export const AdminOverviewTab = ({ data, onNavigate, onExit, }) => {
             icon: Cpu,
         },
         {
-            label: 'Timeline Entries',
-            value: expCount + eduCount,
-            meta: `${expCount} roles · ${eduCount} education`,
+            label: 'Experience Roles',
+            value: expCount,
+            meta: `${eduCount} education in About`,
             tab: 'timeline',
             icon: Briefcase,
         },
@@ -81,9 +82,15 @@ export const AdminOverviewTab = ({ data, onNavigate, onExit, }) => {
             icon: Award,
         },
         {
+            tab: 'about',
+            title: 'About & Education',
+            desc: 'Edit your introduction paragraph, role, focus, and education details shown in About.',
+            icon: UserCircle,
+        },
+        {
             tab: 'timeline',
-            title: 'Experience & Education',
-            desc: 'Update the scroll-linked career timeline, org logos, dates, and highlight bullets.',
+            title: 'Experience Timeline',
+            desc: 'Update the standalone scroll-linked career timeline, org logos, dates, and highlight bullets.',
             icon: Briefcase,
         },
         {

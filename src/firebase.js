@@ -1,6 +1,7 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider } from 'firebase/auth';
 import { getFirestore, doc, getDocFromServer } from 'firebase/firestore';
+
 const localConfigModules = import.meta.glob('../firebase-applet-config.json', { eager: true });
 const localModule = localConfigModules['../firebase-applet-config.json'];
 const localConfig = localModule?.default || localModule || {};
@@ -19,15 +20,34 @@ const envConfig = {
 const hasEnvConfig = Boolean(envConfig.apiKey && envConfig.projectId && envConfig.appId);
 const firebaseConfig = hasEnvConfig ? envConfig : localConfig;
 
-if (!firebaseConfig?.apiKey || !firebaseConfig?.projectId) {
-    console.error('Firebase configuration is missing. Set VITE_FIREBASE_* environment variables.');
+export const isFirebaseConfigured = Boolean(firebaseConfig?.apiKey && firebaseConfig?.projectId);
+
+let app = null;
+let dbInstance = null;
+let authInstance = null;
+let providerInstance = null;
+
+if (isFirebaseConfigured) {
+    try {
+        app = initializeApp(firebaseConfig);
+        dbInstance = firebaseConfig.firestoreDatabaseId
+            ? getFirestore(app, firebaseConfig.firestoreDatabaseId)
+            : getFirestore(app);
+        authInstance = getAuth(app);
+        providerInstance = new GoogleAuthProvider();
+        providerInstance.setCustomParameters({ prompt: 'select_account' });
+    }
+    catch (error) {
+        console.error('Failed to initialize Firebase. Check your VITE_FIREBASE_* environment variables.', error);
+    }
+}
+else {
+    console.warn('Firebase configuration is missing. Set VITE_FIREBASE_* environment variables to enable live sync and admin sign-in.');
 }
 
-const app = initializeApp(firebaseConfig);
-export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
-export const auth = getAuth(app);
-export const googleProvider = new GoogleAuthProvider();
-googleProvider.setCustomParameters({ prompt: 'select_account' });
+export const db = dbInstance;
+export const auth = authInstance;
+export const googleProvider = providerInstance;
 
 export const ADMIN_EMAIL = 'harshna63@gmail.com';
 
@@ -44,12 +64,12 @@ export function handleFirestoreError(error, operationType, path) {
     const errInfo = {
         error: error instanceof Error ? error.message : String(error),
         authInfo: {
-            userId: auth.currentUser?.uid,
-            email: auth.currentUser?.email,
-            emailVerified: auth.currentUser?.emailVerified,
-            isAnonymous: auth.currentUser?.isAnonymous,
-            tenantId: auth.currentUser?.tenantId,
-            providerInfo: auth.currentUser?.providerData?.map((provider) => ({
+            userId: auth?.currentUser?.uid,
+            email: auth?.currentUser?.email,
+            emailVerified: auth?.currentUser?.emailVerified,
+            isAnonymous: auth?.currentUser?.isAnonymous,
+            tenantId: auth?.currentUser?.tenantId,
+            providerInfo: auth?.currentUser?.providerData?.map((provider) => ({
                 providerId: provider.providerId,
                 email: provider.email,
             })) || [],
@@ -62,6 +82,8 @@ export function handleFirestoreError(error, operationType, path) {
 }
 
 export async function testConnection() {
+    if (!db)
+        return;
     try {
         await getDocFromServer(doc(db, 'test', 'connection'));
     }

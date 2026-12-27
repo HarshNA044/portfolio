@@ -45,18 +45,19 @@ function clampString(val, maxLen) {
     return val.length > maxLen ? val.slice(0, maxLen) : val;
 }
 
-export function isAuthorizedFirebaseAdmin(user = auth.currentUser) {
+export function isAuthorizedFirebaseAdmin(user = auth?.currentUser) {
     if (!user || !user.emailVerified)
         return false;
     return (user.email || '').toLowerCase() === ADMIN_EMAIL.toLowerCase();
 }
 
-export async function checkAdminStatus(user = auth.currentUser) {
+export async function checkAdminStatus(user = auth?.currentUser) {
     if (!user || !user.emailVerified)
         return false;
     if ((user.email || '').toLowerCase() === ADMIN_EMAIL.toLowerCase())
         return true;
-    const path = `admins/${user.uid}`;
+    if (!db)
+        return false;
     try {
         const snap = await getDoc(doc(db, 'admins', sanitizeId(user.uid, 'uid')));
         return snap.exists();
@@ -177,7 +178,7 @@ function sanitizePortfolioDocForFirestore(data, uid) {
 }
 
 export async function fetchResumeFileFromFirestore(fileId) {
-    if (!fileId)
+    if (!fileId || !db)
         return null;
     const safeId = sanitizeId(fileId, 'rf');
     const path = `${RESUME_FILES_COLLECTION}/${safeId}`;
@@ -193,8 +194,8 @@ export async function fetchResumeFileFromFirestore(fileId) {
 }
 
 export async function uploadResumeFileToFirestore({ id, fileName, mimeType, fileSize, dataUrl }) {
-    const uid = auth.currentUser?.uid;
-    if (!uid)
+    const uid = auth?.currentUser?.uid;
+    if (!uid || !db)
         throw new Error('Sign in with Google as admin to store files in Firebase.');
     if (!dataUrl || dataUrl.length > 840000) {
         return { stored: false, reason: 'File exceeds the 600KB Firestore document limit.' };
@@ -219,6 +220,8 @@ export async function uploadResumeFileToFirestore({ id, fileName, mimeType, file
 }
 
 export async function loadPortfolioFromFirestore() {
+    if (!db)
+        return null;
     let siteData = null;
     try {
         const siteSnap = await getDoc(doc(db, 'site', 'portfolio'));
@@ -273,8 +276,8 @@ export async function loadPortfolioFromFirestore() {
 }
 
 export async function savePortfolioToFirestore(fullData) {
-    const uid = auth.currentUser?.uid;
-    if (!uid) {
+    const uid = auth?.currentUser?.uid;
+    if (!uid || !db) {
         throw new Error('Admin Google sign-in is required to publish changes to Firebase.');
     }
 
@@ -387,6 +390,9 @@ export async function savePortfolioToFirestore(fullData) {
 }
 
 export async function submitContactMessageToFirestore({ name, email, message }) {
+    if (!db) {
+        throw new Error('Firebase is not configured.');
+    }
     const id = sanitizeId(`msg-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, 'msg');
     const path = `${CONTACT_COLLECTION}/${id}`;
     try {
