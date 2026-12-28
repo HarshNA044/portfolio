@@ -285,8 +285,21 @@ select:focus-visible {
 .field-wrap input:focus,
 .field-wrap input:focus-visible,
 .field-wrap textarea:focus,
-.field-wrap textarea:focus-visible {
+.field-wrap textarea:focus-visible,
+input[type='search']:focus,
+input[type='search']:focus-visible,
+[data-no-focus-outline='true']:focus,
+[data-no-focus-outline='true']:focus-visible {
   outline: none;
+}
+
+input[type='search']::-webkit-search-decoration,
+input[type='search']::-webkit-search-cancel-button,
+input[type='search']::-webkit-search-results-button,
+input[type='search']::-webkit-search-results-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+  display: none;
 }
 
 /* Admin Switch & Shared Controls (kept intact for AdminDashboard) */

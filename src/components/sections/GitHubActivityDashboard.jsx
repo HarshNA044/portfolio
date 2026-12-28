@@ -103,8 +103,7 @@ export const GitHubActivityDashboard = ({ profile, embedded = false, }) => {
             return { days: [], monthName: '', totalCount: 0, activeDays: 0, weeks: [] };
         }
         const allDays = data.contributions.days;
-        const lastDay = allDays[allDays.length - 1];
-        const refDate = lastDay?.date ? new Date(lastDay.date) : new Date();
+        const refDate = new Date();
         const targetYear = refDate.getFullYear();
         const targetMonth = refDate.getMonth();
         const monthNames = [
@@ -117,7 +116,10 @@ export const GitHubActivityDashboard = ({ profile, embedded = false, }) => {
         const totalCount = daysInMonth.reduce((acc, d) => acc + (d.count || 0), 0);
         const activeDays = daysInMonth.filter((d) => (d.count || 0) > 0).length;
         const firstDayDate = daysInMonth[0]?.date
-            ? new Date(daysInMonth[0].date)
+            ? (() => {
+                const [y, m, d] = daysInMonth[0].date.split('-').map(Number);
+                return y && m && d ? new Date(y, m - 1, d) : new Date(targetYear, targetMonth, 1);
+            })()
             : new Date(targetYear, targetMonth, 1);
         const dayOfWeek = (firstDayDate.getDay() + 6) % 7;
         const weeks = [];
@@ -152,36 +154,43 @@ export const GitHubActivityDashboard = ({ profile, embedded = false, }) => {
             return new Date(dateStr);
         return new Date(y, m - 1, d);
     };
-    const { weeks: yearWeeks, monthHeaders: yearMonthHeaders, calendarYear, calendarTotal, } = useMemo(() => {
+    const { weeks: yearWeeks, monthHeaders: yearMonthHeaders, rangeLabel, calendarTotal, } = useMemo(() => {
         const allDays = data?.contributions?.days || [];
         const lookup = new Map();
         allDays.forEach((d) => {
             if (d?.date)
                 lookup.set(d.date, d);
         });
-        const latestDate = allDays.length > 0 ? parseLocalDate(allDays[allDays.length - 1].date) : new Date();
-        const targetYear = isNaN(latestDate.getTime()) ? new Date().getFullYear() : latestDate.getFullYear();
+        const now = new Date();
+        const endDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        const startDate = new Date(endDate);
+        startDate.setDate(startDate.getDate() - 364); // 365 days ending today (previous 12 months)
         const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
         const weekColumns = [];
         let currentWeek = [];
-        const jan1 = new Date(targetYear, 0, 1);
-        const dec31 = new Date(targetYear, 11, 31);
-        const startDayOfWeek = jan1.getDay(); // 0 = Sun ... 6 = Sat
+        const startDayOfWeek = startDate.getDay(); // 0 = Sun ... 6 = Sat
         for (let i = 0; i < startDayOfWeek; i++) {
             currentWeek.push(null);
         }
         const headers = [];
         let total = 0;
-        for (let dt = new Date(jan1); dt <= dec31; dt.setDate(dt.getDate() + 1)) {
+        let lastHeaderMonthKey = '';
+        for (let dt = new Date(startDate); dt <= endDate; dt.setDate(dt.getDate() + 1)) {
             const y = dt.getFullYear();
             const m = dt.getMonth();
             const d = dt.getDate();
             const iso = `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-            if (d === 1) {
-                headers.push({ label: monthNames[m], colIndex: weekColumns.length });
+            const monthKey = `${y}-${m}`;
+            if (monthKey !== lastHeaderMonthKey && (d === 1 || (dt.getTime() === startDate.getTime() && d <= 15))) {
+                const colIndex = weekColumns.length;
+                const prevHeader = headers[headers.length - 1];
+                if (!prevHeader || colIndex - prevHeader.colIndex >= 2) {
+                    headers.push({ key: monthKey, label: monthNames[m], colIndex });
+                    lastHeaderMonthKey = monthKey;
+                }
             }
             const dayEntry = lookup.get(iso) || { date: iso, count: 0, level: 0 };
-            total += dayEntry.count || 0;
+            total += Number(dayEntry.count) || 0;
             currentWeek.push(dayEntry);
             if (currentWeek.length === 7) {
                 weekColumns.push(currentWeek);
@@ -194,10 +203,11 @@ export const GitHubActivityDashboard = ({ profile, embedded = false, }) => {
             }
             weekColumns.push(currentWeek);
         }
+        const label = `${monthNames[startDate.getMonth()]} ${startDate.getFullYear()} – ${monthNames[endDate.getMonth()]} ${endDate.getFullYear()}`;
         return {
             weeks: weekColumns,
             monthHeaders: headers,
-            calendarYear: targetYear,
+            rangeLabel: label,
             calendarTotal: total,
         };
     }, [data?.contributions?.days]);
@@ -285,7 +295,7 @@ export const GitHubActivityDashboard = ({ profile, embedded = false, }) => {
                 </div>
                 <div className="min-w-0">
                   <div className="text-base sm:text-lg font-bold font-display text-zinc-900 dark:text-zinc-100 tabular-nums leading-tight truncate">
-                    {data.stats.totalCommitsLastYear.toLocaleString()}
+                    {calendarTotal.toLocaleString()}
                   </div>
                   <div className="text-[10.5px] sm:text-[11px] text-zinc-500 dark:text-zinc-400 font-medium truncate">
                     Contributions
@@ -407,7 +417,7 @@ export const GitHubActivityDashboard = ({ profile, embedded = false, }) => {
                     </span>) : heatmapView === 'current-month' ? (<span>
                       {currentMonthInfo.monthName}: <strong className="text-zinc-900 dark:text-zinc-100">{currentMonthInfo.totalCount}</strong> · {currentMonthInfo.activeDays} active day{currentMonthInfo.activeDays === 1 ? '' : 's'}
                     </span>) : (<span>
-                      {calendarTotal.toLocaleString()} contributions in {calendarYear}
+                      {calendarTotal.toLocaleString()} contributions in the last 12 months
                     </span>)}
                 </span>
                 {heatmapView === '12-months' && (<span className="sm:hidden text-[10px] text-zinc-400 dark:text-zinc-500 shrink-0">
@@ -454,7 +464,7 @@ export const GitHubActivityDashboard = ({ profile, embedded = false, }) => {
               {heatmapView === '12-months' && (<div ref={heatmapScrollRef} className="overflow-x-auto pb-1.5 touch-pan-x scrollbar-none">
                   <div className="inline-block min-w-full">
                     <div className="relative flex text-[9px] font-mono text-zinc-500 dark:text-zinc-400 mb-1 ml-5 h-3.5">
-                      {yearMonthHeaders.map((m) => (<span key={m.label} style={{ left: `${m.colIndex * 14}px` }} className="absolute top-0 whitespace-nowrap">
+                      {yearMonthHeaders.map((m) => (<span key={m.key} style={{ left: `${m.colIndex * 14}px` }} className="absolute top-0 whitespace-nowrap">
                           {m.label}
                         </span>))}
                     </div>
@@ -489,7 +499,7 @@ export const GitHubActivityDashboard = ({ profile, embedded = false, }) => {
                 <span>
                   {heatmapView === 'current-month'
                 ? currentMonthInfo.monthName
-                : `Jan – Dec ${calendarYear}`}
+                : rangeLabel}
                 </span>
                 <div className="flex items-center gap-1">
                   <span>Less</span>

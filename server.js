@@ -690,60 +690,46 @@ app.post('/api/github/activity', async (req, res) => {
     }
     const cacheKey = cleanUser.toLowerCase();
     const cached = ghActivityCache.get(cacheKey);
-    if (cached && Date.now() - cached.timestamp < 30 * 60 * 1000) {
+    // Short 15-second dedupe window so refreshes stay real-time while avoiding burst double-fetches
+    if (cached && Date.now() - cached.timestamp < 15 * 1000) {
         return res.json({ success: true, ...cached.data, cached: true });
     }
     try {
-        const headers = { 'User-Agent': 'Portfolio-App' };
+        const headers = {
+            'User-Agent': 'Portfolio-App',
+            'Accept': 'application/vnd.github+json',
+        };
         if (process.env.GITHUB_TOKEN) {
             headers['Authorization'] = `Bearer ${process.env.GITHUB_TOKEN}`;
         }
+        // Helper: fetch trailing 12 months (?y=last) from public contributions API
+        const fetchLast12MonthsContribs = async () => {
+            const contribRes = await fetch(`https://github-contributions-api.jogruber.de/v4/${encodeURIComponent(cleanUser)}?y=last`, { cache: 'no-store' });
+            if (!contribRes.ok)
+                return null;
+            const contribData = await contribRes.json();
+            const rawDays = Array.isArray(contribData.contributions) ? contribData.contributions : [];
+            const today = new Date();
+            const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+            const start = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+            start.setDate(start.getDate() - 364);
+            const startStr = `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, '0')}-${String(start.getDate()).padStart(2, '0')}`;
+            const filtered = rawDays.filter((d) => d?.date && d.date >= startStr && d.date <= todayStr);
+            const totalLastYear = filtered.reduce((acc, d) => acc + (Number(d.count) || 0), 0);
+            return {
+                totalLastYear,
+                days: filtered.length > 0 ? filtered : rawDays,
+            };
+        };
         // 1. Fetch User Profile
-        const userRes = await fetch(`https://api.github.com/users/${cleanUser}`, { headers });
+        const userRes = await fetch(`https://api.github.com/users/${encodeURIComponent(cleanUser)}`, { headers, cache: 'no-store' });
         if (!userRes.ok) {
-            // If rate-limited (403/429), serve stale cache if available or contributions-only fallback
+            // If rate-limited (403/429), serve stale cache if available, otherwise tell client to try directly
             if (userRes.status === 403 || userRes.status === 429) {
                 if (cached) {
-                    return res.json({ success: true, ...cached.data, cached: true });
+                    return res.json({ success: true, ...cached.data, cached: true, stale: true });
                 }
-                try {
-                    const currentYear = new Date().getFullYear();
-                    const contribRes = await fetch(`https://github-contributions-api.jogruber.de/v4/${cleanUser}?y=${currentYear}`);
-                    if (contribRes.ok) {
-                        const contribData = await contribRes.json();
-                        const days = Array.isArray(contribData.contributions) ? contribData.contributions : [];
-                        const totalLastYear = contribData.total?.[String(currentYear)] ??
-                            contribData.total?.lastYear ??
-                            days.reduce((acc, d) => acc + (d.count || 0), 0);
-                        const fallbackPayload = {
-                            user: {
-                                login: cleanUser,
-                                name: cleanUser,
-                                avatarUrl: `https://github.com/${cleanUser}.png`,
-                                bio: '',
-                                location: '',
-                                publicRepos: 0,
-                                followers: 0,
-                                following: 0,
-                                htmlUrl: `https://github.com/${cleanUser}`,
-                            },
-                            stats: {
-                                totalRepos: 0,
-                                totalStars: 0,
-                                totalForks: 0,
-                                totalCommitsLastYear: totalLastYear,
-                                topLanguage: '',
-                            },
-                            languages: [],
-                            popularRepos: [],
-                            recentCommits: [],
-                            contributions: { totalLastYear, days },
-                        };
-                        return res.json({ success: true, ...fallbackPayload });
-                    }
-                }
-                catch { }
-                return res.status(403).json({ success: false, error: 'GitHub API rate limit exceeded. Please try again shortly.' });
+                return res.status(429).json({ success: false, error: 'GitHub API rate limit exceeded. Please try again shortly.' });
             }
             if (userRes.status === 404) {
                 return res.status(404).json({ success: false, error: `GitHub user "${cleanUser}" not found` });
@@ -751,38 +737,52 @@ app.post('/api/github/activity', async (req, res) => {
             return res.status(userRes.status).json({ success: false, error: 'Failed to fetch GitHub profile' });
         }
         const userData = await userRes.json();
-        // 2. Fetch User Repositories
-        const reposRes = await fetch(`https://api.github.com/users/${cleanUser}/repos?per_page=100&sort=pushed`, { headers });
-        const reposData = reposRes.ok ? await reposRes.json() : [];
+        // 2. Fetch ALL User Repositories (paginated up to 300 repos) for accurate real-time stars
+        const reposData = [];
+        let reposFetchOk = false;
+        for (let page = 1; page <= 3; page++) {
+            const reposRes = await fetch(`https://api.github.com/users/${encodeURIComponent(cleanUser)}/repos?per_page=100&type=owner&sort=pushed&page=${page}`, { headers, cache: 'no-store' });
+            if (!reposRes.ok)
+                break;
+            reposFetchOk = true;
+            const batch = await reposRes.json();
+            if (!Array.isArray(batch) || batch.length === 0)
+                break;
+            reposData.push(...batch);
+            if (batch.length < 100)
+                break;
+        }
+        if (!reposFetchOk && cached?.data?.stats) {
+            // Preserve previous known star/fork counts instead of zeroing out on transient repo rate-limit
+            return res.json({ success: true, ...cached.data, cached: true, stale: true });
+        }
         // Aggregate statistics
         let totalStars = 0;
         let totalForks = 0;
         const languageCounts = {};
         const popularReposList = [];
-        if (Array.isArray(reposData)) {
-            reposData.forEach(r => {
-                totalStars += r.stargazers_count || 0;
-                totalForks += r.forks_count || 0;
-                if (r.language) {
-                    languageCounts[r.language] = (languageCounts[r.language] || 0) + 1;
-                }
-                popularReposList.push({
-                    id: r.id,
-                    name: r.name,
-                    fullName: r.full_name,
-                    description: r.description || 'Open-source software project.',
-                    language: r.language || 'Code',
-                    languageColor: LANGUAGE_COLORS[r.language] || '#6366f1',
-                    stars: r.stargazers_count || 0,
-                    forks: r.forks_count || 0,
-                    htmlUrl: r.html_url,
-                    homepage: r.homepage || '',
-                    topics: r.topics || [],
-                    updatedAt: r.updated_at,
-                    isFork: r.fork
-                });
+        reposData.forEach(r => {
+            totalStars += Number(r.stargazers_count) || 0;
+            totalForks += Number(r.forks_count) || 0;
+            if (r.language) {
+                languageCounts[r.language] = (languageCounts[r.language] || 0) + 1;
+            }
+            popularReposList.push({
+                id: r.id,
+                name: r.name,
+                fullName: r.full_name,
+                description: r.description || 'Open-source software project.',
+                language: r.language || 'Code',
+                languageColor: LANGUAGE_COLORS[r.language] || '#6366f1',
+                stars: Number(r.stargazers_count) || 0,
+                forks: Number(r.forks_count) || 0,
+                htmlUrl: r.html_url,
+                homepage: r.homepage || '',
+                topics: r.topics || [],
+                updatedAt: r.updated_at,
+                isFork: r.fork
             });
-        }
+        });
         // Sort popular repos by stars and forks (preferring non-forks)
         popularReposList.sort((a, b) => {
             const scoreA = a.stars * 3 + a.forks * 2 + (a.isFork ? 0 : 4);
@@ -803,7 +803,7 @@ app.post('/api/github/activity', async (req, res) => {
         // 3. Fetch Recent Public Events for Commits
         let recentCommits = [];
         try {
-            const eventsRes = await fetch(`https://api.github.com/users/${cleanUser}/events/public?per_page=40`, { headers });
+            const eventsRes = await fetch(`https://api.github.com/users/${encodeURIComponent(cleanUser)}/events/public?per_page=40`, { headers, cache: 'no-store' });
             if (eventsRes.ok) {
                 const events = await eventsRes.json();
                 const pushEvents = (Array.isArray(events) ? events : []).filter(e => e.type === 'PushEvent');
@@ -831,46 +831,35 @@ app.post('/api/github/activity', async (req, res) => {
         catch (e) {
             console.warn('Could not fetch events for commits:', e);
         }
-        // 4. Fetch Contributions Calendar
+        // 4. Fetch Contributions Calendar for previous 12 months from current date
         let contributions = {
             totalLastYear: 0,
             days: []
         };
         try {
-            const currentYear = new Date().getFullYear();
-            const contribRes = await fetch(`https://github-contributions-api.jogruber.de/v4/${cleanUser}?y=${currentYear}`);
-            if (contribRes.ok) {
-                const contribData = await contribRes.json();
-                if (contribData.contributions && Array.isArray(contribData.contributions)) {
-                    contributions.days = contribData.contributions;
-                    contributions.totalLastYear =
-                        contribData.total?.[String(currentYear)] ??
-                            contribData.total?.lastYear ??
-                            contribData.contributions.reduce((acc, d) => acc + (d.count || 0), 0);
-                }
+            const fetched = await fetchLast12MonthsContribs();
+            if (fetched) {
+                contributions = fetched;
             }
         }
         catch (e) {
             console.warn('Could not fetch external contributions, constructing activity calendar:', e);
         }
-        // If external calendar API was unavailable, generate fallback 52-week calendar with commits
+        // If external calendar API was unavailable, generate empty 365-day window ending today
         if (!contributions.days || contributions.days.length === 0) {
             const days = [];
             const now = new Date();
             let totalFallback = 0;
             for (let i = 364; i >= 0; i--) {
-                const d = new Date(now);
-                d.setDate(d.getDate() - i);
-                const dateStr = d.toISOString().split('T')[0];
-                // match any commit on this date
-                const matches = recentCommits.filter(c => c.date?.startsWith(dateStr)).length;
-                const count = matches > 0 ? matches : (i % 7 === 2 || i % 13 === 0 ? 1 : 0);
+                const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+                const dateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+                const count = recentCommits.filter(c => c.date?.startsWith(dateStr)).length;
                 totalFallback += count;
                 const level = count === 0 ? 0 : count === 1 ? 1 : count <= 3 ? 2 : count <= 6 ? 3 : 4;
                 days.push({ date: dateStr, count, level });
             }
             contributions = {
-                totalLastYear: totalFallback || totalStars * 2 + (reposData.length * 3),
+                totalLastYear: totalFallback,
                 days
             };
         }
@@ -881,18 +870,18 @@ app.post('/api/github/activity', async (req, res) => {
                 avatarUrl: userData.avatar_url,
                 bio: userData.bio || '',
                 location: userData.location || '',
-                publicRepos: userData.public_repos || reposData.length,
+                publicRepos: userData.public_repos ?? reposData.length,
                 followers: userData.followers || 0,
                 following: userData.following || 0,
                 htmlUrl: userData.html_url,
                 createdAt: userData.created_at
             },
             stats: {
-                totalRepos: userData.public_repos || reposData.length,
+                totalRepos: userData.public_repos ?? reposData.length,
                 totalStars,
                 totalForks,
                 totalCommitsLastYear: contributions.totalLastYear,
-                topLanguage: languages[0]?.name || 'TypeScript'
+                topLanguage: languages[0]?.name || ''
             },
             languages,
             popularRepos: popularReposList.slice(0, 6),

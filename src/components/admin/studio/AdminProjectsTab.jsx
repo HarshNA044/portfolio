@@ -732,12 +732,21 @@ export const AdminProjectsTab = ({ data, onChange }) => {
                         {String(secIdx + 1).padStart(2, '0')}
                       </span>
                       <input
-                        value={sec.title}
+                        data-no-focus-outline="true"
+                        value={sec.title ?? ''}
                         onChange={(e) => updateSection(secIdx, {
                           title: e.target.value,
-                          id: slugify(e.target.value) || sec.id,
                         })}
-                        className="flex-1 min-w-[140px] bg-transparent font-display text-[15px] font-semibold text-[#101218] dark:text-[#F4F5F8] focus:outline-none"
+                        onBlur={(e) => {
+                          const nextSlug = slugify(e.target.value);
+                          if (!nextSlug || nextSlug === sec.id)
+                            return;
+                          const taken = sections.some((other, otherIdx) => otherIdx !== secIdx && other.id === nextSlug);
+                          if (!taken) {
+                            updateSection(secIdx, { id: nextSlug });
+                          }
+                        }}
+                        className="flex-1 min-w-[140px] bg-transparent font-display text-[15px] font-semibold text-[#101218] dark:text-[#F4F5F8] focus:outline-none focus-visible:outline-none"
                         placeholder="Section title (e.g. Overview)"
                       />
                       <span className="hidden sm:inline font-mono text-[11px] text-zinc-400 mr-1 tabular-nums">

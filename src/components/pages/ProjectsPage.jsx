@@ -55,8 +55,8 @@ export const ProjectsPage = ({ projects = [], isLoading = false, }) => {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="relative w-full max-w-md">
               <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-400 dark:text-zinc-500" aria-hidden="true"/>
-              <input type="search" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Search projects by title, topic, or tech..." aria-label="Search projects" className="w-full pl-10 pr-10 py-2.5 rounded-xl bg-white dark:bg-[#101219] border border-zinc-200/90 dark:border-zinc-800/90 text-sm text-[#101218] dark:text-[#F4F5F8] placeholder:text-zinc-400 dark:placeholder:text-zinc-500 focus:outline-none focus:border-blue-500 transition-colors"/>
-              {searchQuery && (<button type="button" onClick={() => setSearchQuery('')} aria-label="Clear search query" className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-zinc-400 hover:text-[#101218] dark:hover:text-[#F4F5F8] transition-colors">
+              <input type="text" inputMode="search" enterKeyHint="search" data-no-focus-outline="true" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Search projects by title, topic, or tech..." aria-label="Search projects" className="w-full pl-10 pr-10 py-2.5 rounded-xl bg-white dark:bg-[#101219] border border-zinc-200/90 dark:border-zinc-800/90 text-sm text-[#101218] dark:text-[#F4F5F8] placeholder:text-zinc-400 dark:placeholder:text-zinc-500 focus:outline-none focus-visible:outline-none focus:border-zinc-400 dark:focus:border-zinc-600 transition-colors"/>
+              {searchQuery && (<button type="button" onClick={() => setSearchQuery('')} aria-label="Clear search query" className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-zinc-400 hover:text-[#101218] dark:hover:text-[#F4F5F8] transition-colors cursor-pointer">
                   <X className="w-4 h-4"/>
                 </button>)}
             </div>

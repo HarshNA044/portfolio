@@ -52,6 +52,28 @@ function formatDegreeTitle(degree, fieldOfStudy) {
     return combined || 'Degree';
 }
 
+const EducationLogo = ({ src, alt }) => {
+    const [failed, setFailed] = useState(false);
+    useEffect(() => {
+        setFailed(false);
+    }, [src]);
+    if (!src || failed) {
+        return null;
+    }
+    return (
+        <div className="w-11 h-11 rounded-xl border border-zinc-300 dark:border-zinc-400/70 overflow-hidden shrink-0 flex items-center justify-center bg-transparent">
+            <img
+                src={src}
+                alt={alt}
+                referrerPolicy="no-referrer"
+                loading="lazy"
+                onError={() => setFailed(true)}
+                className="w-full h-full object-contain block border-0 outline-none"
+            />
+        </div>
+    );
+};
+
 export const AboutSection = ({
     profile,
     education = [],
@@ -83,6 +105,7 @@ export const AboutSection = ({
             period: edu.startYear ? `${edu.startYear} – ${edu.endYear || 'Present'}` : (edu.endYear || ''),
             grade: edu.grade || '',
             description: edu.description || '',
+            logoUrl: String(edu.logoUrl || '').trim(),
             coursework: Array.isArray(edu.relevantCoursework)
                 ? edu.relevantCoursework.map((c) => String(c || '').trim()).filter(Boolean)
                 : [],
@@ -155,41 +178,47 @@ export const AboutSection = ({
                                             {educationItems.map((edu) => {
                                                 const subParts = [edu.institution, edu.location].filter(Boolean);
                                                 return (
-                                                    <div key={edu.id} className="space-y-1">
-                                                        <div className="flex flex-wrap items-baseline justify-between gap-2">
-                                                            <span className="text-sm font-semibold text-[#111113] dark:text-[#F4F4F5]">
-                                                                {edu.title}
-                                                            </span>
-                                                            {edu.period && (
-                                                                <span className="font-mono text-[11px] text-zinc-500 dark:text-zinc-400 tabular-nums whitespace-nowrap">
-                                                                    {edu.period}
+                                                    <div key={edu.id} className="flex items-start gap-3">
+                                                        <EducationLogo
+                                                            src={edu.logoUrl}
+                                                            alt={`${edu.institution || edu.title} logo`}
+                                                        />
+                                                        <div className="min-w-0 flex-1 space-y-1">
+                                                            <div className="flex flex-wrap items-baseline justify-between gap-2">
+                                                                <span className="text-sm font-semibold text-[#111113] dark:text-[#F4F4F5]">
+                                                                    {edu.title}
                                                                 </span>
+                                                                {edu.period && (
+                                                                    <span className="font-mono text-[11px] text-zinc-500 dark:text-zinc-400 tabular-nums whitespace-nowrap">
+                                                                        {edu.period}
+                                                                    </span>
+                                                                )}
+                                                            </div>
+
+                                                            {subParts.length > 0 && (
+                                                                <p className="text-[13px] text-zinc-600 dark:text-zinc-400">
+                                                                    {subParts.join(' · ')}
+                                                                </p>
+                                                            )}
+
+                                                            {edu.grade && (
+                                                                <p className="font-mono text-xs text-zinc-600 dark:text-zinc-400 font-medium">
+                                                                    {edu.grade}
+                                                                </p>
+                                                            )}
+
+                                                            {edu.description && (
+                                                                <p className="text-[13px] text-zinc-600 dark:text-zinc-400 leading-relaxed pt-0.5">
+                                                                    {edu.description}
+                                                                </p>
+                                                            )}
+
+                                                            {edu.coursework.length > 0 && (
+                                                                <p className="text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed pt-0.5">
+                                                                    Coursework: {edu.coursework.join(' · ')}
+                                                                </p>
                                                             )}
                                                         </div>
-
-                                                        {subParts.length > 0 && (
-                                                            <p className="text-[13px] text-zinc-600 dark:text-zinc-400">
-                                                                {subParts.join(' · ')}
-                                                            </p>
-                                                        )}
-
-                                                        {edu.grade && (
-                                                            <p className="font-mono text-xs text-zinc-600 dark:text-zinc-400 font-medium">
-                                                                {edu.grade}
-                                                            </p>
-                                                        )}
-
-                                                        {edu.description && (
-                                                            <p className="text-[13px] text-zinc-600 dark:text-zinc-400 leading-relaxed pt-0.5">
-                                                                {edu.description}
-                                                            </p>
-                                                        )}
-
-                                                        {edu.coursework.length > 0 && (
-                                                            <p className="text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed pt-0.5">
-                                                                Coursework: {edu.coursework.join(' · ')}
-                                                            </p>
-                                                        )}
                                                     </div>
                                                 );
                                             })}
