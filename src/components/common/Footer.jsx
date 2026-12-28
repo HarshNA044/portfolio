@@ -224,12 +224,6 @@ export const Footer = ({ profile, onOpenAdmin, showContactSection = true }) => {
                                                 )}
                                             </AnimatePresence>
                                         </button>
-
-                                        {submitted && (
-                                            <span role="status" className="text-sm text-zinc-600 dark:text-zinc-400">
-                                                Opening your email app — if it doesn&apos;t open, email me directly.
-                                            </span>
-                                        )}
                                     </div>
                                 </form>
                             </div>

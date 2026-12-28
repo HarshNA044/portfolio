@@ -282,6 +282,13 @@ select:focus-visible {
   outline-offset: 2px;
 }
 
+.field-wrap input:focus,
+.field-wrap input:focus-visible,
+.field-wrap textarea:focus,
+.field-wrap textarea:focus-visible {
+  outline: none;
+}
+
 /* Admin Switch & Shared Controls (kept intact for AdminDashboard) */
 .switch {
   position: relative;
