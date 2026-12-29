@@ -1,24 +1,70 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { Plus, Trash2, Search, Upload, RotateCcw, Sparkles, } from 'lucide-react';
+import { Plus, Trash2, Search, Upload, RotateCcw, Sparkles, X } from 'lucide-react';
 import { SkillLogo } from '../../../utils/skillLogos';
 import { PRESET_SKILLS_LIBRARY, PRESET_CATEGORIES } from '../../../utils/presetSkills';
 import { SectionCard, TabHeader, TextInput, Select, PrimaryButton, SecondaryButton, readImageAsDataUrl, } from './ui';
-const GROUP_OPTIONS = [
-    '',
-    'Frontend',
-    'Backend',
-    'Database',
-    'Tools',
-];
 export const AdminSkillsTab = ({ data, onChange }) => {
     const [newName, setNewName] = useState('');
     const [newCategory, setNewCategory] = useState('Web Development');
     const [newGroup, setNewGroup] = useState('');
+    const [newCustomGroup, setNewCustomGroup] = useState('');
     const [searchQuery, setSearchQuery] = useState('');
     const [presetFilter, setPresetFilter] = useState('All');
     const uploadTargetRef = useRef(null);
     const fileRef = useRef(null);
     const skills = data.skills || [];
+    const customGroups = useMemo(() => {
+        const seen = new Set();
+        const result = [];
+        const addIfUnique = (raw) => {
+            const label = String(raw || '').trim();
+            if (!label)
+                return;
+            const key = label.toLowerCase();
+            if (seen.has(key))
+                return;
+            seen.add(key);
+            result.push(label);
+        };
+        (data.settings?.skillGroups || []).forEach(addIfUnique);
+        skills.forEach((sk) => addIfUnique(sk.groupOverride));
+        return result;
+    }, [data.settings?.skillGroups, skills]);
+    const allGroups = customGroups;
+    const handleAddCustomGroup = (e) => {
+        e.preventDefault();
+        const label = newCustomGroup.trim();
+        if (!label)
+            return;
+        if (allGroups.some((g) => g.toLowerCase() === label.toLowerCase())) {
+            setNewCustomGroup('');
+            return;
+        }
+        onChange((prev) => ({
+            ...prev,
+            settings: {
+                ...prev.settings,
+                skillGroups: [...allGroups, label],
+            },
+        }));
+        setNewCustomGroup('');
+    };
+    const handleDeleteCustomGroup = (label) => {
+        const targetKey = label.toLowerCase();
+        onChange((prev) => ({
+            ...prev,
+            settings: {
+                ...prev.settings,
+                skillGroups: allGroups.filter((g) => g.toLowerCase() !== targetKey),
+            },
+            skills: (prev.skills || []).map((sk) => sk.groupOverride && sk.groupOverride.trim().toLowerCase() === targetKey
+                ? { ...sk, groupOverride: undefined }
+                : sk),
+        }));
+        if (newGroup.toLowerCase() === targetKey) {
+            setNewGroup('');
+        }
+    };
     const filteredSkills = useMemo(() => {
         const q = searchQuery.trim().toLowerCase();
         if (!q)
@@ -124,10 +170,9 @@ export const AdminSkillsTab = ({ data, onChange }) => {
           <div className="md:col-span-2">
             <Select value={newGroup} onChange={(e) => setNewGroup(e.target.value)}>
               <option value="">Auto group</option>
-              <option value="Frontend">Frontend</option>
-              <option value="Backend">Backend</option>
-              <option value="Database">Database</option>
-              <option value="Tools">Tools</option>
+              {allGroups.map((g) => (<option key={g} value={g}>
+                  {g}
+                </option>))}
             </Select>
           </div>
           <div className="md:col-span-2">
@@ -137,6 +182,30 @@ export const AdminSkillsTab = ({ data, onChange }) => {
             </PrimaryButton>
           </div>
         </form>
+      </SectionCard>
+
+      {/* Skill Groups Manager */}
+      <SectionCard title="Home Skill Groups" description="Create custom group headings (e.g. AI / ML, Cloud & DevOps) and assign skills to them below.">
+        <div className="space-y-4">
+          <form onSubmit={handleAddCustomGroup} className="flex flex-col sm:flex-row gap-2.5">
+            <TextInput value={newCustomGroup} onChange={(e) => setNewCustomGroup(e.target.value)} placeholder="New group name (e.g. AI / ML, Cloud & DevOps)..." className="flex-1"/>
+            <PrimaryButton type="submit" className="shrink-0">
+              <Plus className="w-4 h-4"/>
+              <span>Create Group</span>
+            </PrimaryButton>
+          </form>
+
+          <div className="flex flex-wrap gap-2">
+            {customGroups.length === 0 ? (<p className="text-[12.5px] text-zinc-500">
+                No custom groups created yet. Skills set to &ldquo;Auto group&rdquo; are organized automatically.
+              </p>) : (customGroups.map((g) => (<span key={g} className="inline-flex items-center gap-1.5 pl-3 pr-1.5 py-1 rounded-lg border border-blue-500/30 bg-blue-500/10 text-[12.5px] font-medium text-blue-700 dark:text-blue-300">
+                  <span>{g}</span>
+                  <button type="button" onClick={() => handleDeleteCustomGroup(g)} title={`Remove ${g} group`} aria-label={`Remove ${g} group`} className="p-0.5 rounded hover:bg-blue-500/20 cursor-pointer">
+                    <X className="w-3.5 h-3.5"/>
+                  </button>
+                </span>)))}
+          </div>
+        </div>
       </SectionCard>
 
       {/* Current Skills List */}
@@ -171,9 +240,10 @@ export const AdminSkillsTab = ({ data, onChange }) => {
 
                   <Select aria-label="Home group" value={sk.groupOverride || ''} onChange={(e) => updateSkill(sk.id, {
                     groupOverride: (e.target.value || undefined),
-                })} className="w-32 py-1.5 text-[12.5px]" title="Override Home Skills group">
-                    {GROUP_OPTIONS.map((g) => (<option key={g || 'auto'} value={g}>
-                        {g ? `Group: ${g}` : 'Auto group'}
+                })} className="w-40 py-1.5 text-[12.5px]" title="Override Home Skills group">
+                    <option value="">Auto group</option>
+                    {allGroups.map((g) => (<option key={g} value={g}>
+                        {`Group: ${g}`}
                       </option>))}
                   </Select>
 

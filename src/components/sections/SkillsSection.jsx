@@ -92,14 +92,25 @@ const classifySkill = (name, category) => {
     return 'Tools';
 };
 
-export const SkillsSection = ({ skills = [], skillCategories = [] }) => {
-    const { grouped, logoMap } = useMemo(() => {
-        const map = {
-            Frontend: [],
-            Backend: [],
-            Database: [],
-            Tools: [],
+export const SkillsSection = ({ skills = [], skillCategories = [], skillGroups = [] }) => {
+    const { grouped, groupOrder, logoMap } = useMemo(() => {
+        const groupMap = new Map(); // lowercaseKey -> { label, items: [] }
+        const ensureGroup = (rawLabel) => {
+            const label = String(rawLabel || '').trim();
+            if (!label)
+                return null;
+            const key = label.toLowerCase();
+            if (!groupMap.has(key)) {
+                groupMap.set(key, { label, items: [] });
+            }
+            return groupMap.get(key);
         };
+
+        const seedOrder = Array.isArray(skillGroups) && skillGroups.length > 0
+            ? skillGroups
+            : GROUP_ORDER;
+        seedOrder.forEach((g) => ensureGroup(g));
+
         const seen = new Set();
         const logos = new Map();
 
@@ -116,8 +127,12 @@ export const SkillsSection = ({ skills = [], skillCategories = [] }) => {
                 if (seen.has(dedupeKey))
                     return;
                 seen.add(dedupeKey);
-                const group = groupOverride || classifySkill(name, rawCategory);
-                map[group].push(name);
+                const explicitGroup = String(groupOverride || '').trim();
+                const groupLabel = explicitGroup || classifySkill(name, rawCategory);
+                const bucket = ensureGroup(groupLabel);
+                if (bucket) {
+                    bucket.items.push(name);
+                }
             });
         };
 
@@ -141,16 +156,25 @@ export const SkillsSection = ({ skills = [], skillCategories = [] }) => {
             });
         }
 
-        const totalAdded = Object.values(map).reduce((sum, list) => sum + list.length, 0);
+        const totalAdded = Array.from(groupMap.values()).reduce((sum, g) => sum + g.items.length, 0);
         if (totalAdded === 0) {
-            map.Frontend = ['React', 'TypeScript', 'HTML', 'CSS', 'Tailwind CSS'];
-            map.Backend = ['Python', 'FastAPI', 'Node.js', 'REST APIs'];
-            map.Database = ['SQL', 'PostgreSQL'];
-            map.Tools = ['Git', 'GitHub', 'VS Code'];
+            ensureGroup('Frontend').items = ['React', 'TypeScript', 'HTML', 'CSS', 'Tailwind CSS'];
+            ensureGroup('Backend').items = ['Python', 'FastAPI', 'Node.js', 'REST APIs'];
+            ensureGroup('Database').items = ['SQL', 'PostgreSQL'];
+            ensureGroup('Tools').items = ['Git', 'GitHub', 'VS Code'];
         }
 
-        return { grouped: map, logoMap: logos };
-    }, [skills, skillCategories]);
+        const orderedGroups = [];
+        const groupedObj = {};
+        groupMap.forEach(({ label, items }) => {
+            if (items.length > 0) {
+                orderedGroups.push(label);
+                groupedObj[label] = items;
+            }
+        });
+
+        return { grouped: groupedObj, groupOrder: orderedGroups, logoMap: logos };
+    }, [skills, skillCategories, skillGroups]);
 
     return (
         <section
@@ -163,7 +187,7 @@ export const SkillsSection = ({ skills = [], skillCategories = [] }) => {
                 </SectionHead>
 
                 <div className="divide-y divide-zinc-200 dark:divide-zinc-800">
-                    {GROUP_ORDER.map((categoryKey, catIdx) => {
+                    {groupOrder.map((categoryKey, catIdx) => {
                         const items = grouped[categoryKey];
                         if (!items || items.length === 0)
                             return null;

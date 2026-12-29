@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { HashRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { HashRouter, Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { onAuthStateChanged } from 'firebase/auth';
 import { MotionConfig, AnimatePresence, motion } from 'motion/react';
 import { auth } from './firebase';
@@ -25,10 +25,48 @@ import { AdminAuthModal } from './components/admin/AdminAuthModal';
 import { AdminDashboard } from './components/admin/AdminDashboard';
 const EASE_OUT = [0.16, 1, 0.3, 1];
 const ScrollToTopOnRouteChange = () => {
-    const { pathname } = useLocation();
+    const { pathname, state } = useLocation();
+    const navigate = useNavigate();
+    const skipNextScrollTopRef = useRef(false);
     useEffect(() => {
-        window.scrollTo({ top: 0, behavior: 'auto' });
-    }, [pathname]);
+        const targetId = state?.scrollTo;
+        if (!targetId) {
+            if (skipNextScrollTopRef.current) {
+                skipNextScrollTopRef.current = false;
+                return undefined;
+            }
+            window.scrollTo({ top: 0, behavior: 'auto' });
+            return undefined;
+        }
+        let cancelled = false;
+        let rafId = 0;
+        const startTime = performance.now();
+        const tryScroll = () => {
+            if (cancelled)
+                return;
+            const el = document.getElementById(targetId);
+            if (el) {
+                // Allow one extra frame after AnimatePresence mounts the section
+                rafId = window.requestAnimationFrame(() => {
+                    if (cancelled)
+                        return;
+                    el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    skipNextScrollTopRef.current = true;
+                    navigate(pathname, { replace: true, state: null });
+                });
+                return;
+            }
+            if (performance.now() - startTime < 2000) {
+                rafId = window.requestAnimationFrame(tryScroll);
+            }
+        };
+        rafId = window.requestAnimationFrame(tryScroll);
+        return () => {
+            cancelled = true;
+            if (rafId)
+                window.cancelAnimationFrame(rafId);
+        };
+    }, [pathname, state, navigate]);
     return null;
 };
 const PortfolioShell = ({ portfolioData, isLoadingPortfolio, isDark, onToggleTheme, onOpenAdmin, }) => {
@@ -81,7 +119,7 @@ const PortfolioShell = ({ portfolioData, isLoadingPortfolio, isDark, onToggleThe
             case 'projects':
                 return showProjects ? (<ProjectsSection key="projects" projects={allProjects} isLoading={isLoadingPortfolio}/>) : null;
             case 'skills':
-                return showSkills ? (<SkillsSection key="skills" skills={portfolioData.skills} skillCategories={portfolioData.skillCategories} isLoading={isLoadingPortfolio}/>) : null;
+                return showSkills ? (<SkillsSection key="skills" skills={portfolioData.skills} skillCategories={portfolioData.skillCategories} skillGroups={portfolioData.settings?.skillGroups} isLoading={isLoadingPortfolio}/>) : null;
             case 'achievements':
                 return showAchievements ? (<AchievementsSection key="achievements" achievements={portfolioData.achievements} isLoading={isLoadingPortfolio}/>) : null;
             case 'certifications':

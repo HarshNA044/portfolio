@@ -289,10 +289,10 @@ export const Footer = ({ profile, onOpenAdmin, showContactSection = true }) => {
                                 type="button"
                                 onClick={onOpenAdmin}
                                 aria-label="Admin settings"
-                                className="inline-flex items-center gap-1 hover:text-[#111113] dark:hover:text-[#F4F4F5] transition-colors"
+                                title="Settings"
+                                className="inline-flex items-center justify-center p-1 hover:text-[#111113] dark:hover:text-[#F4F4F5] transition-colors"
                             >
                                 <Settings className="w-3.5 h-3.5" />
-                                <span>Admin</span>
                             </button>
                         )}
                     </div>

@@ -83,10 +83,7 @@ export const Navbar = ({ portfolioName = 'Harsh', isDark, onToggleTheme, }) => {
         }
         if (item.hash) {
             if (!isHome) {
-                navigate('/');
-                window.setTimeout(() => {
-                    document.getElementById(item.hash)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                }, 120);
+                navigate('/', { state: { scrollTo: item.hash, _t: Date.now() } });
             }
             else {
                 document.getElementById(item.hash)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
