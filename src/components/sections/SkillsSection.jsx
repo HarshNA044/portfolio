@@ -121,38 +121,32 @@ export const SkillsSection = ({ skills = [], skillCategories = [] }) => {
             });
         };
 
-        skills.forEach((sk) => addSkill(sk.name, sk.category, sk.logoUrl, sk.groupOverride));
-        skillCategories.forEach((cat) => {
-            (cat.items || []).forEach((item) => {
-                if (typeof item === 'string') {
-                    addSkill(item, cat.category);
-                }
-                else if (item?.name) {
-                    addSkill(item.name, cat.category, item.logoUrl);
+        if (Array.isArray(skills) && skills.length > 0) {
+            skills.forEach((sk) => {
+                if (sk?.name) {
+                    addSkill(sk.name, sk.category, sk.logoUrl, sk.groupOverride);
                 }
             });
-        });
+        }
+        else if (Array.isArray(skillCategories) && skillCategories.length > 0) {
+            skillCategories.forEach((cat) => {
+                (cat.items || []).forEach((item) => {
+                    if (typeof item === 'string') {
+                        addSkill(item, cat.category);
+                    }
+                    else if (item?.name) {
+                        addSkill(item.name, cat.category, item.logoUrl);
+                    }
+                });
+            });
+        }
 
-        if (map.Frontend.length === 0)
+        const totalAdded = Object.values(map).reduce((sum, list) => sum + list.length, 0);
+        if (totalAdded === 0) {
             map.Frontend = ['React', 'TypeScript', 'HTML', 'CSS', 'Tailwind CSS'];
-        if (map.Backend.length === 0)
             map.Backend = ['Python', 'FastAPI', 'Node.js', 'REST APIs'];
-        if (map.Database.length === 0)
             map.Database = ['SQL', 'PostgreSQL'];
-        if (map.Tools.length === 0)
             map.Tools = ['Git', 'GitHub', 'VS Code'];
-
-        if (!map.Frontend.some((s) => s.toLowerCase().includes('typescript'))) {
-            map.Frontend.push('TypeScript');
-        }
-        if (!map.Frontend.some((s) => s.toLowerCase().includes('tailwind'))) {
-            map.Frontend.push('Tailwind CSS');
-        }
-        if (!map.Database.some((s) => s.toLowerCase().includes('postgres'))) {
-            map.Database.push('PostgreSQL');
-        }
-        if (!map.Tools.some((s) => s.toLowerCase() === 'git')) {
-            map.Tools.unshift('Git');
         }
 
         return { grouped: map, logoMap: logos };
