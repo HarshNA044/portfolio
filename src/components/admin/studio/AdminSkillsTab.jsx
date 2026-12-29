@@ -154,6 +154,25 @@ export const AdminSkillsTab = ({ data, onChange }) => {
 
       <input ref={fileRef} type="file" accept="image/*,.svg" onChange={handleLogoUpload} className="hidden"/>
 
+      {/* Preset Library Quick-Add */}
+      <SectionCard title="Quick-Add Library" description="One-click add popular technologies with built-in crisp vector logos." action={<Select value={presetFilter} onChange={(e) => setPresetFilter(e.target.value)} className="w-48 py-1.5 text-[12.5px]">
+            <option value="All">All categories</option>
+            {PRESET_CATEGORIES.map((c) => (<option key={c} value={c}>
+                {c}
+              </option>))}
+          </Select>}>
+        {availablePresets.length === 0 ? (<div className="flex items-center gap-2 text-[13px] text-zinc-500">
+            <Sparkles className="w-4 h-4 text-blue-500"/>
+            <span>All preset skills in this category are already added!</span>
+          </div>) : (<div className="flex flex-wrap gap-2">
+            {availablePresets.map((preset) => (<button key={preset.name} type="button" onClick={() => addSkill(preset.name, preset.category)} className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-zinc-200/90 dark:border-zinc-800/90 bg-zinc-50/70 dark:bg-[#141722] hover:border-blue-500/60 hover:text-blue-600 dark:hover:text-blue-400 text-[13px] font-medium text-[#101218] dark:text-[#F4F5F8] transition-colors cursor-pointer">
+                <SkillLogo name={preset.name} className="w-4 h-4"/>
+                <span>{preset.name}</span>
+                <Plus className="w-3.5 h-3.5 text-zinc-400"/>
+              </button>))}
+          </div>)}
+      </SectionCard>
+
       {/* Add New Skill */}
       <SectionCard title="Add a Skill">
         <form onSubmit={handleAddForm} className="grid grid-cols-1 md:grid-cols-12 gap-3">
@@ -230,14 +249,6 @@ export const AdminSkillsTab = ({ data, onChange }) => {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
-                  <Select aria-label="Category" value={sk.category || 'Other Technologies'} onChange={(e) => updateSkill(sk.id, { category: e.target.value })} className="w-44 py-1.5 text-[12.5px]">
-                    {PRESET_CATEGORIES.map((c) => (<option key={c} value={c}>
-                        {c}
-                      </option>))}
-                    <option value="Cloud & DevOps">Cloud & DevOps</option>
-                    <option value="Core CS & Systems">Core CS & Systems</option>
-                  </Select>
-
                   <Select aria-label="Home group" value={sk.groupOverride || ''} onChange={(e) => updateSkill(sk.id, {
                     groupOverride: (e.target.value || undefined),
                 })} className="w-40 py-1.5 text-[12.5px]" title="Override Home Skills group">
@@ -264,25 +275,6 @@ export const AdminSkillsTab = ({ data, onChange }) => {
                   </button>
                 </div>
               </div>))}
-          </div>)}
-      </SectionCard>
-
-      {/* Preset Library Quick-Add */}
-      <SectionCard title="Quick-Add Library" description="One-click add popular technologies with built-in crisp vector logos." action={<Select value={presetFilter} onChange={(e) => setPresetFilter(e.target.value)} className="w-48 py-1.5 text-[12.5px]">
-            <option value="All">All categories</option>
-            {PRESET_CATEGORIES.map((c) => (<option key={c} value={c}>
-                {c}
-              </option>))}
-          </Select>}>
-        {availablePresets.length === 0 ? (<div className="flex items-center gap-2 text-[13px] text-zinc-500">
-            <Sparkles className="w-4 h-4 text-blue-500"/>
-            <span>All preset skills in this category are already added!</span>
-          </div>) : (<div className="flex flex-wrap gap-2">
-            {availablePresets.map((preset) => (<button key={preset.name} type="button" onClick={() => addSkill(preset.name, preset.category)} className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-zinc-200/90 dark:border-zinc-800/90 bg-zinc-50/70 dark:bg-[#141722] hover:border-blue-500/60 hover:text-blue-600 dark:hover:text-blue-400 text-[13px] font-medium text-[#101218] dark:text-[#F4F5F8] transition-colors cursor-pointer">
-                <SkillLogo name={preset.name} className="w-4 h-4"/>
-                <span>{preset.name}</span>
-                <Plus className="w-3.5 h-3.5 text-zinc-400"/>
-              </button>))}
           </div>)}
       </SectionCard>
     </div>);

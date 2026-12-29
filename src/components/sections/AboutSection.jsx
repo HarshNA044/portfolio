@@ -1,5 +1,4 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { GitHubActivityDashboard } from './GitHubActivityDashboard';
 import { ScrollRevealText } from '../common/ScrollRevealText';
 import { INITIAL_PORTFOLIO_DATA } from '../../data/initialData';
 import developerCodingImg from '../../assets/images/developer_coding_illustration_1798356072566.jpg';
@@ -77,7 +76,6 @@ const EducationLogo = ({ src, alt }) => {
 export const AboutSection = ({
     profile,
     education = [],
-    showGitHubActivity = true,
 }) => {
     const bioText = useMemo(() => resolveFullBio(profile), [profile]);
     const role = profile.title || 'Computer Science Student & Developer';
@@ -112,11 +110,10 @@ export const AboutSection = ({
         })), [education]);
 
     return (
-        <>
-            <section
-                id="about"
-                className="py-10 sm:py-14 bg-[#FAFAFA] dark:bg-[#0A0A0B]"
-            >
+        <section
+            id="about"
+            className="py-10 sm:py-14 bg-[#FAFAFA] dark:bg-[#0A0A0B]"
+        >
                 <div className="max-w-[1200px] mx-auto px-5 sm:px-8">
                     <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_240px] md:grid-cols-[minmax(0,1fr)_300px] lg:grid-cols-[minmax(0,1fr)_380px] sm:grid-rows-[auto_1fr] gap-x-8 lg:gap-x-12 gap-y-6 sm:gap-y-4 items-start">
                         {/* About Heading */}
@@ -229,16 +226,6 @@ export const AboutSection = ({
                         </div>
                     </div>
                 </div>
-            </section>
-
-            {/* Live GitHub Activity Dashboard */}
-            {showGitHubActivity && (
-                <section className="py-10 sm:py-14 bg-[#FAFAFA] dark:bg-[#0A0A0B]">
-                    <div className="max-w-[1200px] mx-auto px-5 sm:px-8">
-                        <GitHubActivityDashboard profile={profile} />
-                    </div>
-                </section>
-            )}
-        </>
+        </section>
     );
 };

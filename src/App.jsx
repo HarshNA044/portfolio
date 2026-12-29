@@ -17,6 +17,7 @@ import { SkillsSection } from './components/sections/SkillsSection';
 import { AchievementsSection } from './components/sections/AchievementsSection';
 import { CertificationsSection } from './components/sections/CertificationsSection';
 import { AboutSection } from './components/sections/AboutSection';
+import { GitHubActivityDashboard } from './components/sections/GitHubActivityDashboard';
 import { ExperienceSection } from './components/sections/ExperienceSection';
 import { ProjectsPage } from './components/pages/ProjectsPage';
 import { ProjectDetailPage } from './components/pages/ProjectDetailPage';
@@ -125,7 +126,13 @@ const PortfolioShell = ({ portfolioData, isLoadingPortfolio, isDark, onToggleThe
             case 'certifications':
                 return showCertifications ? (<CertificationsSection key="certifications" certifications={portfolioData.certifications} isLoading={isLoadingPortfolio}/>) : null;
             case 'about':
-                return showAbout ? (<AboutSection key="about" profile={portfolioData.profile} education={portfolioData.education} showGitHubActivity={showGitHub}/>) : null;
+                return showAbout ? (<AboutSection key="about" profile={portfolioData.profile} education={portfolioData.education}/>) : null;
+            case 'githubActivity':
+                return showGitHub ? (<section key="githubActivity" id="github-activity" className="py-10 sm:py-14 bg-[#FAFAFA] dark:bg-[#0A0A0B]">
+                    <div className="max-w-[1200px] mx-auto px-5 sm:px-8">
+                      <GitHubActivityDashboard profile={portfolioData.profile}/>
+                    </div>
+                  </section>) : null;
             case 'experience':
                 return showExperience ? (<ExperienceSection key="experience" experience={portfolioData.experience}/>) : null;
             default:

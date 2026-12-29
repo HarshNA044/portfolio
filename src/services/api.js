@@ -1038,6 +1038,7 @@ export const api = {
                     totalLastYear,
                     days,
                 },
+                achievements: Array.isArray(fallbackCached?.achievements) ? fallbackCached.achievements : [],
             };
             try {
                 sessionStorage.setItem(cacheKey, JSON.stringify({ timestamp: Date.now(), payload }));
@@ -1055,6 +1056,10 @@ export const api = {
             });
             const { data, isJson } = await parseJsonResponse(res);
             if (res.ok && isJson && data.success && !data.stale) {
+                try {
+                    sessionStorage.setItem(cacheKey, JSON.stringify({ timestamp: Date.now(), payload: data }));
+                }
+                catch { }
                 return data;
             }
             if (res.status !== 404 && isJson && data.error && !/rate limit/i.test(data.error) && !data.stale) {

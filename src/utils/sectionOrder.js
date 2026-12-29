@@ -5,6 +5,7 @@ export const DEFAULT_HOME_SECTION_ORDER = [
     'achievements',
     'certifications',
     'about',
+    'githubActivity',
     'experience',
 ];
 
@@ -31,7 +32,11 @@ export const HOME_SECTION_META = {
     },
     about: {
         label: 'About Section',
-        description: 'Bio introduction, role, focus, education details, and optional GitHub activity.',
+        description: 'Bio introduction, role, focus, and education details.',
+    },
+    githubActivity: {
+        label: 'GitHub Activity Card',
+        description: 'Live stats, achievement badges, language breakdown, and contribution heatmap.',
     },
     experience: {
         label: 'Experience Section',
@@ -61,6 +66,14 @@ export function resolveHomeSectionOrder(settings) {
 
     for (const key of DEFAULT_HOME_SECTION_ORDER) {
         if (!seen.has(key)) {
+            // Keep existing sites visually stable by placing githubActivity right after about
+            if (key === 'githubActivity') {
+                const aboutIdx = ordered.indexOf('about');
+                if (aboutIdx !== -1) {
+                    ordered.splice(aboutIdx + 1, 0, key);
+                    continue;
+                }
+            }
             ordered.push(key);
         }
     }

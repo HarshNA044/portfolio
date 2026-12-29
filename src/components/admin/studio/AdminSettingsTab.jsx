@@ -163,10 +163,7 @@ export const AdminSettingsTab = ({ data, onChange, onCommit, }) => {
             <p className="font-mono text-[11px] uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
               Fixed Position Sections
             </p>
-            <Toggle checked={vis?.githubActivity !== false} onChange={(c) => toggleSection('githubActivity', c)} label="Live GitHub Activity Dashboard" description="Contribution heatmap and repository insights inside the About section."/>
-            <div className="border-t border-zinc-200/70 dark:border-zinc-800/70 pt-4">
-              <Toggle checked={vis?.contact !== false} onChange={(c) => toggleSection('contact', c)} label="Contact Form Section" description="Displays the validated contact form above the Footer on Home."/>
-            </div>
+            <Toggle checked={vis?.contact !== false} onChange={(c) => toggleSection('contact', c)} label="Contact Form Section" description="Displays the validated contact form above the Footer on Home."/>
           </div>
         </div>
       </SectionCard>
