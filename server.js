@@ -1,4 +1,5 @@
 import express from 'express';
+import { fetchGitHubAchievements, sanitizeGitHubUsername } from './api/github/achievements.js';
 import path from 'path';
 import fs from 'fs';
 import crypto from 'crypto';
@@ -721,125 +722,37 @@ app.post('/api/github/activity', async (req, res) => {
                 days: filtered.length > 0 ? filtered : rawDays,
             };
         };
-        // Helper: validate that an image URL is strictly HTTPS from GitHub assets CDN
-        const isAllowedGitHubAssetUrl = (rawUrl) => {
-            try {
-                const parsed = new URL(rawUrl);
-                if (parsed.protocol !== 'https:')
-                    return false;
-                const host = parsed.hostname.toLowerCase();
-                return host === 'github.githubassets.com' || host.endsWith('.githubusercontent.com');
-            }
-            catch {
-                return false;
-            }
-        };
-        const decodeBasicEntities = (str) => String(str || '')
-            .replace(/&amp;/g, '&')
-            .replace(/&quot;/g, '"')
-            .replace(/&#39;/g, "'")
-            .replace(/&lt;/g, '<')
-            .replace(/&gt;/g, '>')
-            .trim();
-        // Helper: fetch earned GitHub achievement badges from the public achievements tab HTML
-        const fetchGitHubAchievements = async () => {
-            try {
-                const achRes = await fetch(`https://github.com/${encodeURIComponent(cleanUser)}?tab=achievements`, {
-                    headers: {
-                        'User-Agent': 'Portfolio-App',
-                        'Accept': 'text/html',
-                    },
-                    cache: 'no-store',
-                });
-                if (!achRes.ok)
-                    return [];
-                const html = await achRes.text();
-                const badges = [];
-                const seen = new Set();
-                const addBadge = ({ name, slug, imageUrl, tier }) => {
-                    const cleanName = decodeBasicEntities(name).replace(/^Achievement:\s*/i, '').trim();
-                    const cleanImage = decodeBasicEntities(imageUrl);
-                    if (!cleanName || !cleanImage || !isAllowedGitHubAssetUrl(cleanImage))
-                        return;
-                    const cleanSlug = String(slug || cleanName)
-                        .toLowerCase()
-                        .replace(/[^a-z0-9-]+/g, '-')
-                        .replace(/^-+|-+$/g, '');
-                    if (!cleanSlug || seen.has(cleanSlug))
-                        return;
-                    seen.add(cleanSlug);
-                    const cleanTier = tier && /^x\d+$/i.test(String(tier).trim()) ? String(tier).trim().toLowerCase() : null;
-                    badges.push({
-                        name: cleanName,
-                        slug: cleanSlug,
-                        imageUrl: cleanImage,
-                        tier: cleanTier,
-                        url: `https://github.com/${encodeURIComponent(cleanUser)}?achievement=${encodeURIComponent(cleanSlug)}&tab=achievements`,
-                    });
-                };
-                // Primary parse: <details> blocks containing achievement-card <summary> + <details-dialog src=".../achievements/<slug>/detail">
-                const cardBlockRegex = /<summary[^>]*class="[^"]*\bachievement-card\b[^"]*"[^>]*>([\s\S]*?)<\/summary>(?:[\s\S]{0,400}?src="[^"]*\/achievements\/([a-z0-9-]+)\/detail[^"]*")?/gi;
-                let match;
-                while ((match = cardBlockRegex.exec(html)) !== null) {
-                    const cardHtml = match[1] || '';
-                    const dialogSlug = match[2] || '';
-                    const imgMatch = cardHtml.match(/<img[^>]*class="[^"]*\bachievement-badge-card\b[^"]*"[^>]*>/i) || cardHtml.match(/<img[^>]*>/i);
-                    if (!imgMatch)
-                        continue;
-                    const imgTag = imgMatch[0];
-                    const srcMatch = imgTag.match(/\bsrc="([^"]+)"/i);
-                    const altMatch = imgTag.match(/\balt="([^"]+)"/i);
-                    const titleMatch = cardHtml.match(/<h3[^>]*>([^<]+)<\/h3>/i);
-                    const tierMatch = cardHtml.match(/achievement-tier-label[^>]*>\s*(x\d+)\s*</i) || cardHtml.match(/<span[^>]*class="[^"]*\bLabel\b[^"]*"[^>]*>\s*(x\d+)\s*<\/span>/i);
-                    addBadge({
-                        name: titleMatch?.[1] || altMatch?.[1] || '',
-                        slug: dialogSlug,
-                        imageUrl: srcMatch?.[1] || '',
-                        tier: tierMatch?.[1] || null,
-                    });
-                }
-                // Fallback parse: sidebar achievement badge imgs if card layout wasn't matched
-                if (badges.length === 0) {
-                    const sidebarImgRegex = /<img[^>]*class="[^"]*\bachievement-badge-sidebar\b[^"]*"[^>]*>/gi;
-                    let sMatch;
-                    while ((sMatch = sidebarImgRegex.exec(html)) !== null) {
-                        const imgTag = sMatch[0];
-                        const srcMatch = imgTag.match(/\bsrc="([^"]+)"/i);
-                        const altMatch = imgTag.match(/\balt="([^"]+)"/i);
-                        const hoverSlugMatch = imgTag.match(/\/achievements\/([a-z0-9-]+)\/detail/i);
-                        const afterSnippet = html.slice(sMatch.index + imgTag.length, sMatch.index + imgTag.length + 250);
-                        const tierMatch = afterSnippet.match(/achievement-tier-label[^>]*>\s*(x\d+)\s*</i);
-                        addBadge({
-                            name: altMatch?.[1] || '',
-                            slug: hoverSlugMatch?.[1] || '',
-                            imageUrl: srcMatch?.[1] || '',
-                            tier: tierMatch?.[1] || null,
-                        });
-                    }
-                }
-                return badges;
-            }
-            catch (e) {
-                console.warn('Could not fetch GitHub achievements:', e);
-                return [];
-            }
-        };
         // Kick off achievements fetch in parallel with profile/repos/contributions
-        const achievementsPromise = fetchGitHubAchievements();
+        const achievementsPromise = fetchGitHubAchievements(cleanUser);
         // 1. Fetch User Profile
         const userRes = await fetch(`https://api.github.com/users/${encodeURIComponent(cleanUser)}`, { headers, cache: 'no-store' });
         if (!userRes.ok) {
-            // If rate-limited (403/429), serve stale cache if available, otherwise tell client to try directly
+            const fallbackAchievements = await achievementsPromise;
+            // If rate-limited (403/429), serve stale cache if available, otherwise tell client to try directly (still passing achievements)
             if (userRes.status === 403 || userRes.status === 429) {
                 if (cached) {
-                    return res.json({ success: true, ...cached.data, cached: true, stale: true });
+                    return res.json({
+                        success: true,
+                        ...cached.data,
+                        achievements: fallbackAchievements.length > 0 ? fallbackAchievements : (cached.data?.achievements || []),
+                        cached: true,
+                        stale: true,
+                    });
                 }
-                return res.status(429).json({ success: false, error: 'GitHub API rate limit exceeded. Please try again shortly.' });
+                return res.status(429).json({
+                    success: false,
+                    error: 'GitHub API rate limit exceeded. Please try again shortly.',
+                    achievements: fallbackAchievements,
+                });
             }
             if (userRes.status === 404) {
                 return res.status(404).json({ success: false, error: `GitHub user "${cleanUser}" not found` });
             }
-            return res.status(userRes.status).json({ success: false, error: 'Failed to fetch GitHub profile' });
+            return res.status(userRes.status).json({
+                success: false,
+                error: 'Failed to fetch GitHub profile',
+                achievements: fallbackAchievements,
+            });
         }
         const userData = await userRes.json();
         // 2. Fetch ALL User Repositories (paginated up to 300 repos) for accurate real-time stars
@@ -1002,6 +915,18 @@ app.post('/api/github/activity', async (req, res) => {
         console.error('Error fetching GitHub activity:', err);
         res.status(500).json({ success: false, error: err.message || 'Failed to fetch GitHub activity' });
     }
+});
+app.all('/api/github/achievements', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store, max-age=0');
+    if (req.method !== 'GET' && req.method !== 'POST') {
+        return res.status(405).json({ success: false, error: 'Method not allowed' });
+    }
+    const cleanUser = sanitizeGitHubUsername(req.query?.username || req.body?.username);
+    if (!cleanUser) {
+        return res.status(400).json({ success: false, error: 'Valid GitHub username is required' });
+    }
+    const achievements = await fetchGitHubAchievements(cleanUser);
+    res.json({ success: true, username: cleanUser, achievements });
 });
 app.post('/api/resume/upload-and-parse', async (req, res) => {
     const { fileName, fileBase64, mimeType } = req.body || {};

@@ -902,8 +902,21 @@ export const api = {
         if (!cleanUser) {
             return { success: false, error: 'GitHub username is required' };
         }
-        const fetchDirect = async () => {
-            const cacheKey = `gh_activity_cache_${cleanUser.toLowerCase()}`;
+        const cacheKey = `gh_activity_cache_${cleanUser.toLowerCase()}`;
+        const fetchAchievementsFallback = async () => {
+            try {
+                const res = await fetch(`/api/github/achievements?username=${encodeURIComponent(cleanUser)}`, {
+                    cache: 'no-store',
+                });
+                const { data, isJson } = await parseJsonResponse(res);
+                if (res.ok && isJson && Array.isArray(data?.achievements)) {
+                    return data.achievements;
+                }
+            }
+            catch { }
+            return null;
+        };
+        const fetchDirect = async (prefetchedAchievements = null) => {
             let fallbackCached = null;
             try {
                 const rawCached = sessionStorage.getItem(cacheKey);
@@ -938,6 +951,9 @@ export const api = {
             };
 
             const ghHeaders = { Accept: 'application/vnd.github+json' };
+            const achievementsPromise = Array.isArray(prefetchedAchievements) && prefetchedAchievements.length > 0
+                ? Promise.resolve(prefetchedAchievements)
+                : fetchAchievementsFallback();
             const [userRes, contribRes] = await Promise.all([
                 fetch(`https://api.github.com/users/${encodeURIComponent(cleanUser)}`, { headers: ghHeaders, cache: 'no-store' }).catch(() => null),
                 fetch(`https://github-contributions-api.jogruber.de/v4/${encodeURIComponent(cleanUser)}?y=last`, { cache: 'no-store' }).catch(() => null),
@@ -1038,8 +1054,14 @@ export const api = {
                     totalLastYear,
                     days,
                 },
-                achievements: Array.isArray(fallbackCached?.achievements) ? fallbackCached.achievements : [],
+                achievements: (() => {
+                    return [];
+                })(),
             };
+            const resolvedAchievements = await achievementsPromise;
+            payload.achievements = Array.isArray(resolvedAchievements) && resolvedAchievements.length > 0
+                ? resolvedAchievements
+                : (Array.isArray(fallbackCached?.achievements) ? fallbackCached.achievements : []);
             try {
                 sessionStorage.setItem(cacheKey, JSON.stringify({ timestamp: Date.now(), payload }));
             }
@@ -1056,6 +1078,12 @@ export const api = {
             });
             const { data, isJson } = await parseJsonResponse(res);
             if (res.ok && isJson && data.success && !data.stale) {
+                if (!Array.isArray(data.achievements) || data.achievements.length === 0) {
+                    const fallbackAchievements = await fetchAchievementsFallback();
+                    if (fallbackAchievements && fallbackAchievements.length > 0) {
+                        data.achievements = fallbackAchievements;
+                    }
+                }
                 try {
                     sessionStorage.setItem(cacheKey, JSON.stringify({ timestamp: Date.now(), payload: data }));
                 }
@@ -1065,7 +1093,7 @@ export const api = {
             if (res.status !== 404 && isJson && data.error && !/rate limit/i.test(data.error) && !data.stale) {
                 return data;
             }
-            return await fetchDirect();
+            return await fetchDirect(isJson && Array.isArray(data?.achievements) ? data.achievements : null);
         }
         catch {
             try {
