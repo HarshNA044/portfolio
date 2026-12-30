@@ -4,7 +4,6 @@ export function parseGitHubRepoTarget(rawInput) {
     const trimmed = rawInput.trim();
     if (!trimmed)
         return null;
-    // Strip protocol/host prefix if present; reject non-GitHub URLs explicitly
     if (/^https?:\/\//i.test(trimmed) && !/^https?:\/\/(www\.)?github\.com\//i.test(trimmed)) {
         return null;
     }
@@ -26,10 +25,7 @@ export function parseGitHubRepoTarget(rawInput) {
     if (!/^[a-zA-Z0-9._-]+$/.test(owner) || !/^[a-zA-Z0-9._-]+$/.test(repo)) {
         return null;
     }
-    let branchHint = '';
-    if ((parts[2] === 'tree' || parts[2] === 'blob') && parts[3]) {
-        branchHint = parts[3];
-    }
+    const branchHint = (parts[2] === 'tree' || parts[2] === 'blob') && parts[3] ? parts[3] : '';
     return { owner, repo, branchHint };
 }
 
@@ -41,6 +37,17 @@ function decodeBase64Utf8(b64) {
 function extractBranchFromDownloadUrl(downloadUrl, fallbackBranch = 'main') {
     const match = String(downloadUrl || '').match(/^https?:\/\/raw\.githubusercontent\.com\/[^/]+\/[^/]+\/([^/]+)\//i);
     return match?.[1] ? decodeURIComponent(match[1]) : fallbackBranch;
+}
+
+async function fetchWithTimeout(url, options = {}, timeoutMs = 4500) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+        return await fetch(url, { ...options, signal: controller.signal });
+    }
+    finally {
+        clearTimeout(timer);
+    }
 }
 
 export async function fetchGitHubReadmeServer(rawUrl) {
@@ -61,12 +68,13 @@ export async function fetchGitHubReadmeServer(rawUrl) {
         headers['Authorization'] = `Bearer ${process.env.GITHUB_TOKEN}`;
     }
 
-    // 1. Primary: GitHub REST API /readme endpoint (finds exact default branch & any README filename/casing)
+    // 1. Primary: GitHub REST API /readme endpoint (exact default branch & any filename casing)
     let apiStatus = 0;
     try {
-        const readmeRes = await fetch(
+        const readmeRes = await fetchWithTimeout(
             `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/readme`,
-            { headers, cache: 'no-store' }
+            { headers, cache: 'no-store' },
+            4500
         );
         apiStatus = readmeRes.status;
         if (readmeRes.ok) {
@@ -89,61 +97,55 @@ export async function fetchGitHubReadmeServer(rawUrl) {
         }
     }
     catch {
-        // Proceed to raw.githubusercontent.com fallback
+        // Proceed to fast parallel raw.githubusercontent.com fallback
     }
 
-    // 2. Discover default_branch via /repos if available
-    let discoveredBranch = '';
-    if (apiStatus !== 404 && apiStatus !== 403 && apiStatus !== 429) {
-        try {
-            const repoRes = await fetch(
-                `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`,
-                { headers, cache: 'no-store' }
-            );
-            if (repoRes.ok) {
-                const repoJson = await repoRes.json();
-                discoveredBranch = repoJson?.default_branch || '';
-            }
-        }
-        catch { }
-    }
-
-    // 3. Fallback: try raw.githubusercontent.com across branches & README filename variants (no API rate limit)
-    const branches = Array.from(new Set([branchHint, discoveredBranch, 'main', 'master', 'dev'].filter(Boolean)));
-    const fileVariants = ['README.md', 'Readme.md', 'readme.md', 'README.MD', 'README', 'README.rst', 'README.txt'];
+    // 2. Fast parallel raw.githubusercontent.com fallback (no sequential hanging loops)
+    const branches = Array.from(new Set([branchHint, 'main', 'master'].filter(Boolean)));
+    const fileVariants = ['README.md', 'Readme.md', 'readme.md', 'README.MD'];
+    const candidates = [];
     for (const branch of branches) {
         for (const file of fileVariants) {
-            try {
-                const rawRes = await fetch(
-                    `https://raw.githubusercontent.com/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/${encodeURIComponent(branch)}/${file}`,
-                    { cache: 'no-store' }
-                );
-                if (rawRes.ok) {
-                    const content = await rawRes.text();
-                    if (content && content.trim()) {
-                        return {
-                            success: true,
-                            content,
-                            owner,
-                            repo,
-                            branch,
-                            filename: file,
-                            htmlUrl: `https://github.com/${owner}/${repo}/blob/${branch}/${file}`,
-                        };
-                    }
-                }
-            }
-            catch { }
+            candidates.push({ branch, file });
         }
     }
 
-    return {
-        success: false,
-        status: apiStatus === 404 ? 404 : 404,
-        error: apiStatus === 404
-            ? `No public README found for ${owner}/${repo} (check if the repo exists or is private).`
-            : `Could not find a README.md file in ${owner}/${repo}.`,
-    };
+    const attempts = candidates.map(async ({ branch, file }) => {
+        const rawRes = await fetchWithTimeout(
+            `https://raw.githubusercontent.com/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/${encodeURIComponent(branch)}/${file}`,
+            { cache: 'no-store' },
+            4000
+        );
+        if (!rawRes.ok) {
+            throw new Error(`HTTP ${rawRes.status}`);
+        }
+        const content = await rawRes.text();
+        if (!content || !content.trim()) {
+            throw new Error('Empty README');
+        }
+        return {
+            success: true,
+            content,
+            owner,
+            repo,
+            branch,
+            filename: file,
+            htmlUrl: `https://github.com/${owner}/${repo}/blob/${branch}/${file}`,
+        };
+    });
+
+    try {
+        return await Promise.any(attempts);
+    }
+    catch {
+        return {
+            success: false,
+            status: 404,
+            error: apiStatus === 404
+                ? `No public README found for ${owner}/${repo} (check if the repo exists or is private).`
+                : `Could not find a README.md file in ${owner}/${repo}.`,
+        };
+    }
 }
 
 function readUrlFromRequest(req) {

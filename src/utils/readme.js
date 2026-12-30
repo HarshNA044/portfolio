@@ -243,6 +243,7 @@ export function markdownToSections(markdown, meta = null) {
     let i = 0;
     let skippedTopH1 = false;
     while (i < lines.length) {
+        const prevI = i;
         const rawLine = lines[i];
         const trimmed = rawLine.trim();
         if (!trimmed || /^[-*_]{3,}$/.test(trimmed)) {
@@ -276,7 +277,7 @@ export function markdownToSections(markdown, meta = null) {
             });
             continue;
         }
-        // Markdown H2 or HTML <h2> starts a new section
+        // Markdown H2 or single-line HTML <h2> starts a new section
         const h2Match = trimmed.match(/^##\s+(.+?)\s*#*$/) || trimmed.match(/^<h2[^>]*>([\s\S]*?)<\/h2>$/i);
         if (h2Match) {
             const title = stripMarkdownFormatting(h2Match[1]);
@@ -285,11 +286,11 @@ export function markdownToSections(markdown, meta = null) {
             i++;
             continue;
         }
-        // Markdown H3-H6 or HTML <h3>-<h4> becomes a heading block
+        // Markdown H3-H6 or single-line HTML <h3>-<h6> becomes a heading block
         const hSubMatch = trimmed.match(/^(#{3,6})\s+(.+?)\s*#*$/) || trimmed.match(/^<h([3-6])[^>]*>([\s\S]*?)<\/h\1>$/i);
         if (hSubMatch) {
             const text = hSubMatch[2];
-            const isSmall = hSubMatch[1].length > 3 || hSubMatch[1] === '4' || hSubMatch[1] === '5' || hSubMatch[1] === '6';
+            const isSmall = hSubMatch[1].length > 3 || ['4', '5', '6'].includes(hSubMatch[1]);
             ensureSection('Overview').blocks.push({
                 type: 'heading',
                 level: isSmall ? 3 : 2,
@@ -298,7 +299,7 @@ export function markdownToSections(markdown, meta = null) {
             i++;
             continue;
         }
-        // Non-badge HTML <img> tag
+        // Line containing HTML <img> tag(s)
         if (/<img\b/i.test(trimmed)) {
             const imgRe = /<img[^>]*\bsrc=["']([^"']+)["'][^>]*>/gi;
             let im;
@@ -323,17 +324,30 @@ export function markdownToSections(markdown, meta = null) {
             i++;
             continue;
         }
-        // Standalone markdown image (skip small badges)
-        const imgMatch = trimmed.match(/^!\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)$/);
-        if (imgMatch) {
-            const resolvedSrc = resolveGitHubRelativeUrl(imgMatch[2], meta, 'image');
-            if (resolvedSrc && !isBadgeImageUrl(resolvedSrc)) {
-                ensureSection('Overview').blocks.push({
-                    type: 'image',
-                    src: resolvedSrc,
-                    alt: imgMatch[1] || 'Project image',
-                    caption: '',
-                });
+        // Line containing one or more markdown images (e.g. badges or diagrams)
+        if (/!\[[^\]]*\]\([^)]+\)/.test(trimmed) && (trimmed.startsWith('![') || trimmed.startsWith('[!['))) {
+            const mdImgRe = /!\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g;
+            let mm;
+            let foundContentImg = false;
+            while ((mm = mdImgRe.exec(trimmed)) !== null) {
+                const resolvedSrc = resolveGitHubRelativeUrl(mm[2], meta, 'image');
+                if (resolvedSrc && !isBadgeImageUrl(resolvedSrc)) {
+                    ensureSection('Overview').blocks.push({
+                        type: 'image',
+                        src: resolvedSrc,
+                        alt: stripMarkdownFormatting(mm[1]) || 'Project image',
+                        caption: '',
+                    });
+                    foundContentImg = true;
+                }
+            }
+            if (!foundContentImg) {
+                const nonImgText = stripMarkdownFormatting(
+                    trimmed.replace(/\[!\[[^\]]*\]\([^)]+\)\]\([^)]+\)/g, '').replace(/!\[[^\]]*\]\([^)]+\)/g, '')
+                );
+                if (nonImgText) {
+                    ensureSection('Overview').blocks.push({ type: 'paragraph', text: nonImgText });
+                }
             }
             i++;
             continue;
@@ -356,6 +370,8 @@ export function markdownToSections(markdown, meta = null) {
             if (tableLines.length > 0) {
                 ensureSection('Overview').blocks.push({ type: 'list', ordered: false, items: tableLines });
             }
+            if (i === prevI)
+                i++;
             continue;
         }
         // Unordered, task, or ordered list
@@ -377,10 +393,12 @@ export function markdownToSections(markdown, meta = null) {
             if (items.length > 0) {
                 ensureSection('Overview').blocks.push({ type: 'list', ordered, items });
             }
+            if (i === prevI)
+                i++;
             continue;
         }
         // Skip pure HTML wrapper tags
-        if (/^<\/?(p|div|br|a|center|details|summary|table|thead|tbody|tr|th|td|ul|ol|li)\b/i.test(trimmed)) {
+        if (/^<\/?(p|div|br|a|center|details|summary|table|thead|tbody|tr|th|td|ul|ol|li|h[1-6])\b/i.test(trimmed)) {
             const inner = stripMarkdownFormatting(trimmed);
             if (inner) {
                 ensureSection('Overview').blocks.push({ type: 'paragraph', text: inner });
@@ -392,7 +410,7 @@ export function markdownToSections(markdown, meta = null) {
         const paraLines = [];
         while (i < lines.length) {
             const pl = lines[i].trim();
-            if (!pl || /^#{1,6}\s+/.test(pl) || /^(`{3,}|~{3,})/.test(pl) || /^[-*+]\s+/.test(pl) || /^\d+\.\s+/.test(pl) || /^!\[/.test(pl) || /^[-*_]{3,}$/.test(pl) || (pl.startsWith('|') && pl.endsWith('|')) || /<img\b/i.test(pl) || /^<h[1-6]\b/i.test(pl)) {
+            if (!pl || /^#{1,6}\s+/.test(pl) || /^(`{3,}|~{3,})/.test(pl) || /^[-*+]\s+/.test(pl) || /^\d+\.\s+/.test(pl) || /^!\[/.test(pl) || /^\[!\[/.test(pl) || /^[-*_]{3,}$/.test(pl) || (pl.startsWith('|') && pl.endsWith('|')) || /<img\b/i.test(pl) || /^<h[1-6]\b/i.test(pl)) {
                 break;
             }
             paraLines.push(pl.replace(/^>\s?/, ''));
@@ -401,6 +419,10 @@ export function markdownToSections(markdown, meta = null) {
         const paraText = stripMarkdownFormatting(paraLines.join(' '));
         if (paraText) {
             ensureSection('Overview').blocks.push({ type: 'paragraph', text: paraText });
+        }
+        // Ironclad safety guard: never allow an iteration to stall without advancing i
+        if (i === prevI) {
+            i++;
         }
     }
     return sections.filter((s) => s.blocks.length > 0);
@@ -423,12 +445,19 @@ function extractBranchFromDownloadUrl(downloadUrl, fallbackBranch = 'main') {
     return match?.[1] ? decodeURIComponent(match[1]) : fallbackBranch;
 }
 
+async function fetchWithTimeout(url, options = {}, timeoutMs = 5000) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+        return await fetch(url, { ...options, signal: controller.signal });
+    }
+    finally {
+        clearTimeout(timer);
+    }
+}
+
 /**
- * Fetches README.md with descriptive error reporting.
- * Order:
- *  1. Backend/Vercel serverless /api/github/readme (supports any branch, filename casing, GITHUB_TOKEN)
- *  2. Direct raw.githubusercontent.com across branches & filename variants
- *  3. Direct GitHub REST /repos/:owner/:repo/readme (UTF-8 base64 decoded)
+ * Fetches README.md with strict timeouts and fast parallel fallbacks so buttons never get stuck.
  */
 export async function fetchRepoReadmeWithStatus(githubUrl, { forceRefresh = false } = {}) {
     const target = parseGitHubRepoUrl(githubUrl);
@@ -460,12 +489,13 @@ export async function fetchRepoReadmeWithStatus(githubUrl, { forceRefresh = fals
         catch { }
     };
 
-    // 1. Try server / Vercel serverless endpoint first
-    let serverError = '';
+    // 1. Try server / Vercel serverless endpoint first (handles any branch, filename casing, GITHUB_TOKEN)
     try {
-        const res = await fetch(`/api/github/readme?url=${encodeURIComponent(githubUrl)}`, {
-            cache: 'no-store',
-        });
+        const res = await fetchWithTimeout(
+            `/api/github/readme?url=${encodeURIComponent(githubUrl)}`,
+            { cache: 'no-store' },
+            7000
+        );
         const ct = res.headers.get('content-type') || '';
         if (ct.includes('application/json')) {
             const data = await res.json();
@@ -480,69 +510,61 @@ export async function fetchRepoReadmeWithStatus(githubUrl, { forceRefresh = fals
                 saveCache(result);
                 return { ok: true, ...result };
             }
-            if (data?.error) {
-                serverError = data.error;
+            // If backend definitively reported invalid URL or no README found, stop immediately (no redundant retries)
+            if ((res.status === 400 || res.status === 404) && data?.error) {
+                return { ok: false, error: data.error };
             }
         }
     }
-    catch { }
+    catch {
+        // Backend timed out or unavailable; proceed to fast parallel browser fallback
+    }
 
-    // 2. Direct browser raw.githubusercontent.com fallback
-    const branches = Array.from(new Set([branchHint, 'main', 'master', 'dev'].filter(Boolean)));
-    const fileVariants = ['README.md', 'Readme.md', 'readme.md', 'README.MD', 'README', 'README.rst'];
+    // 2. Fast parallel browser fallback across common branches/filenames + GitHub REST /readme
+    const branches = Array.from(new Set([branchHint, 'main', 'master'].filter(Boolean)));
+    const fileVariants = ['README.md', 'Readme.md', 'readme.md'];
+    const rawAttempts = [];
     for (const branch of branches) {
         for (const file of fileVariants) {
-            try {
+            rawAttempts.push(async () => {
                 const url = `https://raw.githubusercontent.com/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/${encodeURIComponent(branch)}/${file}`;
-                const res = await fetch(url, { cache: forceRefresh ? 'no-store' : 'default' });
-                if (res.ok) {
-                    const content = await res.text();
-                    if (content && content.trim()) {
-                        const result = { content, owner, repo, branch, filename: file };
-                        saveCache(result);
-                        return { ok: true, ...result };
-                    }
-                }
-            }
-            catch { }
+                const res = await fetchWithTimeout(url, { cache: forceRefresh ? 'no-store' : 'default' }, 4500);
+                if (!res.ok)
+                    throw new Error(`HTTP ${res.status}`);
+                const content = await res.text();
+                if (!content || !content.trim())
+                    throw new Error('Empty');
+                return { content, owner, repo, branch, filename: file };
+            });
         }
     }
-
-    // 3. Direct GitHub REST API /readme fallback (handles non-main default branches & custom README names)
-    try {
-        const res = await fetch(`https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/readme`, {
-            headers: { Accept: 'application/vnd.github+json' },
-            cache: forceRefresh ? 'no-store' : 'default',
-        });
-        if (res.ok) {
-            const json = await res.json();
-            const content = json?.content ? decodeBase64Utf8Browser(json.content) : '';
-            if (content && content.trim()) {
-                const branch = extractBranchFromDownloadUrl(json.download_url, branchHint || 'main');
-                const result = { content, owner, repo, branch, filename: json.name || 'README.md' };
-                saveCache(result);
-                return { ok: true, ...result };
-            }
-        }
-        else if (res.status === 404) {
-            return {
-                ok: false,
-                error: `No public README.md found for ${owner}/${repo}.`,
-            };
-        }
-        else if (res.status === 403 || res.status === 429) {
-            return {
-                ok: false,
-                error: 'GitHub rate limit reached. Please try again in a minute.',
-            };
-        }
-    }
-    catch { }
-
-    return {
-        ok: false,
-        error: serverError || `Could not fetch README.md from ${owner}/${repo}. Check the repo URL and visibility.`,
+    const apiAttempt = async () => {
+        const res = await fetchWithTimeout(
+            `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/readme`,
+            { headers: { Accept: 'application/vnd.github+json' }, cache: forceRefresh ? 'no-store' : 'default' },
+            4500
+        );
+        if (!res.ok)
+            throw new Error(`HTTP ${res.status}`);
+        const json = await res.json();
+        const content = json?.content ? decodeBase64Utf8Browser(json.content) : '';
+        if (!content || !content.trim())
+            throw new Error('Empty');
+        const branch = extractBranchFromDownloadUrl(json.download_url, branchHint || 'main');
+        return { content, owner, repo, branch, filename: json.name || 'README.md' };
     };
+
+    try {
+        const result = await Promise.any([...rawAttempts.map((fn) => fn()), apiAttempt()]);
+        saveCache(result);
+        return { ok: true, ...result };
+    }
+    catch {
+        return {
+            ok: false,
+            error: `No public README.md found for ${owner}/${repo}. Check the repo URL and visibility.`,
+        };
+    }
 }
 
 export async function fetchRepoReadme(githubUrl, options = {}) {
