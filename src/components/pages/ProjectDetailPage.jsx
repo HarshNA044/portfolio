@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
     ArrowLeft,
@@ -13,6 +13,14 @@ import { getProjectBySlug } from '../../data/projects';
 import { SkeletonImage, ProjectDetailSkeleton } from '../common/Skeleton';
 import { CodeBlock } from '../common/CodeBlock';
 import { ImageLightbox } from '../common/ImageLightbox';
+import { ReadmeContent } from '../common/ReadmeContent';
+import {
+    extractReadmeContentImages,
+    extractReadmeHeadings,
+    fetchRepoReadme,
+    parseGitHubRepoUrl,
+    stripDuplicateLeadingH1,
+} from '../../utils/readme';
 import { normalizeExternalUrl, resolveProjectDisplayDate } from '../../utils/formatDate';
 
 const formatUrl = normalizeExternalUrl;
@@ -22,6 +30,7 @@ export const ProjectDetailPage = ({ allProjects = [], isLoading = false }) => {
     const { slug = '' } = useParams();
     const [lightboxIndex, setLightboxIndex] = useState(null);
     const [activeTocId, setActiveTocId] = useState('');
+    const [readmeState, setReadmeState] = useState({ content: '', meta: null, loading: false });
 
     const project = useMemo(() => getProjectBySlug(slug, allProjects), [slug, allProjects]);
 
@@ -39,6 +48,52 @@ export const ProjectDetailPage = ({ allProjects = [], isLoading = false }) => {
         };
     }, [project?.title]);
 
+    // Fetch live README.md from the project's GitHub repository so post content matches it directly
+    useEffect(() => {
+        if (!project) {
+            setReadmeState({ content: '', meta: null, loading: false });
+            return undefined;
+        }
+        const savedReadme = String(project.readme || '').trim();
+        const savedMeta = parseGitHubRepoUrl(project.githubUrl);
+        if (!project.githubUrl || !savedMeta) {
+            setReadmeState({
+                content: savedReadme ? stripDuplicateLeadingH1(savedReadme, project.title) : '',
+                meta: savedMeta,
+                loading: false,
+            });
+            return undefined;
+        }
+        let cancelled = false;
+        setReadmeState({
+            content: savedReadme ? stripDuplicateLeadingH1(savedReadme, project.title) : '',
+            meta: savedMeta,
+            loading: !savedReadme,
+        });
+        fetchRepoReadme(project.githubUrl).then((res) => {
+            if (cancelled)
+                return;
+            if (res?.content) {
+                setReadmeState({
+                    content: stripDuplicateLeadingH1(res.content, project.title),
+                    meta: { owner: res.owner, repo: res.repo, branch: res.branch },
+                    loading: false,
+                });
+            }
+            else {
+                setReadmeState((prev) => ({
+                    ...prev,
+                    loading: false,
+                }));
+            }
+        });
+        return () => {
+            cancelled = true;
+        };
+    }, [project?.slug, project?.githubUrl, project?.readme, project?.title]);
+
+    const hasReadme = Boolean(readmeState.content && readmeState.content.trim());
+
     // Filter out the cover image from the Screenshots gallery so it never appears twice
     const displayScreenshots = useMemo(() => {
         if (!project)
@@ -50,7 +105,7 @@ export const ProjectDetailPage = ({ allProjects = [], isLoading = false }) => {
         });
     }, [project]);
 
-    // Build unified list of sections including non-cover Screenshots right after Key Features
+    // Build unified list of fallback sections including non-cover Screenshots right after Key Features
     const orderedSections = useMemo(() => {
         if (!project)
             return [];
@@ -69,10 +124,17 @@ export const ProjectDetailPage = ({ allProjects = [], isLoading = false }) => {
         return items;
     }, [project, displayScreenshots]);
 
-    const tocSections = useMemo(
-        () => orderedSections.filter((sec) => sec.kind !== 'screenshots'),
-        [orderedSections]
+    const readmeHeadings = useMemo(
+        () => (hasReadme ? extractReadmeHeadings(readmeState.content) : []),
+        [hasReadme, readmeState.content]
     );
+
+    const tocSections = useMemo(() => {
+        if (hasReadme) {
+            return readmeHeadings;
+        }
+        return orderedSections.filter((sec) => sec.kind !== 'screenshots');
+    }, [hasReadme, readmeHeadings, orderedSections]);
 
     // Live IntersectionObserver scroll-spy for TOC
     useEffect(() => {
@@ -96,7 +158,7 @@ export const ProjectDetailPage = ({ allProjects = [], isLoading = false }) => {
         return () => observer.disconnect();
     }, [tocSections]);
 
-    // Non-mutating lightbox array (cover image + unique screenshots + inline images)
+    // Non-mutating lightbox array (cover image + README images + unique screenshots + inline images)
     const lightboxImages = useMemo(() => {
         if (!project)
             return [];
@@ -109,18 +171,25 @@ export const ProjectDetailPage = ({ allProjects = [], isLoading = false }) => {
         if (project.coverImage) {
             addIfMissing(project.coverImage, project.coverAlt || `${project.title} cover image`);
         }
+        if (hasReadme) {
+            extractReadmeContentImages(readmeState.content, readmeState.meta).forEach((img) => {
+                addIfMissing(img.src, img.alt);
+            });
+        }
         displayScreenshots.forEach((shot) => {
             addIfMissing(shot.src, shot.alt, shot.caption);
         });
-        (project.sections || []).forEach((sec) => {
-            (sec.blocks || []).forEach((block) => {
-                if (block.type === 'image') {
-                    addIfMissing(block.src, block.alt, block.caption);
-                }
+        if (!hasReadme) {
+            (project.sections || []).forEach((sec) => {
+                (sec.blocks || []).forEach((block) => {
+                    if (block.type === 'image') {
+                        addIfMissing(block.src, block.alt, block.caption);
+                    }
+                });
             });
-        });
+        }
         return list;
-    }, [project, displayScreenshots]);
+    }, [project, hasReadme, readmeState.content, readmeState.meta, displayScreenshots]);
 
     if (isLoading && !project) {
         return (
@@ -173,12 +242,12 @@ export const ProjectDetailPage = ({ allProjects = [], isLoading = false }) => {
                 ? 'lg:grid-cols-[minmax(0,1fr)_210px] xl:grid-cols-[minmax(0,1fr)_225px]'
                 : 'max-w-4xl mx-auto';
 
-    const openImageInLightbox = (src) => {
+    const openImageInLightbox = useCallback((src) => {
         const idx = lightboxImages.findIndex((s) => s.src === src);
         if (idx >= 0) {
             setLightboxIndex(idx);
         }
-    };
+    }, [lightboxImages]);
 
     const scrollToSection = (id) => {
         const el = document.getElementById(id);
@@ -391,7 +460,9 @@ export const ProjectDetailPage = ({ allProjects = [], isLoading = false }) => {
                                                     <button
                                                         type="button"
                                                         onClick={() => scrollToSection(sec.id)}
-                                                        className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs leading-snug transition-colors cursor-pointer ${
+                                                        className={`w-full text-left py-1.5 rounded-lg text-xs leading-snug transition-colors cursor-pointer ${
+                                                            sec.level === 3 ? 'pl-5 pr-2.5' : 'px-2.5'
+                                                        } ${
                                                             isActive
                                                                 ? 'bg-blue-50 dark:bg-blue-500/10 font-semibold text-blue-700 dark:text-blue-400'
                                                                 : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800/60 hover:text-[#101218] dark:hover:text-[#F4F5F8]'
@@ -454,8 +525,62 @@ export const ProjectDetailPage = ({ allProjects = [], isLoading = false }) => {
                                 </div>
                             )}
 
-                            {/* Case Study Sections */}
-                            {orderedSections.length > 0 && (
+                            {/* README.md Post Content (live from GitHub repo when available) */}
+                            {readmeState.loading && !hasReadme && (
+                                <div className="space-y-4 py-2" role="status" aria-label="Loading project README">
+                                    <div className="h-7 w-48 rounded-lg skeleton-box" />
+                                    <div className="h-4 w-full rounded skeleton-box" />
+                                    <div className="h-4 w-11/12 rounded skeleton-box" />
+                                    <div className="h-4 w-4/5 rounded skeleton-box" />
+                                    <div className="h-32 w-full rounded-xl skeleton-box mt-4" />
+                                </div>
+                            )}
+
+                            {hasReadme ? (
+                                <div className="space-y-8">
+                                    <ReadmeContent
+                                        markdown={readmeState.content}
+                                        repoMeta={readmeState.meta}
+                                        onOpenImage={openImageInLightbox}
+                                    />
+
+                                    {displayScreenshots.length > 0 && (
+                                        <section id="screenshots" className="scroll-mt-24 pt-6 border-t border-zinc-200/80 dark:border-zinc-800/80 space-y-4">
+                                            <h2 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-[#101218] dark:text-[#F4F5F8]">
+                                                Screenshots
+                                            </h2>
+                                            <div className={`grid gap-4 pt-1 ${displayScreenshots.length === 1 ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2'}`}>
+                                                {displayScreenshots.map((shot, idx) => (
+                                                    <figure key={`${shot.src}-${idx}`} className="space-y-2">
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => openImageInLightbox(shot.src)}
+                                                            className="group relative block w-full rounded-xl overflow-hidden border border-zinc-200/90 dark:border-zinc-800/90 bg-zinc-100 dark:bg-[#141722] text-left cursor-pointer"
+                                                            aria-label={`Enlarge screenshot: ${shot.alt || project.title}`}
+                                                        >
+                                                            <SkeletonImage
+                                                                src={shot.src}
+                                                                alt={shot.alt || `${project.title} screenshot ${idx + 1}`}
+                                                                className="aspect-video w-full"
+                                                                imgClassName="transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+                                                            />
+                                                            <span className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-zinc-950/75 backdrop-blur-sm text-white font-mono text-[10px] opacity-0 group-hover:opacity-100 transition-opacity">
+                                                                <ZoomIn className="w-3 h-3" aria-hidden="true" />
+                                                                <span>Zoom</span>
+                                                            </span>
+                                                        </button>
+                                                        {shot.caption && (
+                                                            <figcaption className="text-xs font-mono text-zinc-500 dark:text-zinc-400">
+                                                                {shot.caption}
+                                                            </figcaption>
+                                                        )}
+                                                    </figure>
+                                                ))}
+                                            </div>
+                                        </section>
+                                    )}
+                                </div>
+                            ) : !readmeState.loading && orderedSections.length > 0 && (
                                 <div className="divide-y divide-zinc-200/80 dark:divide-zinc-800/80">
                                     {orderedSections.map((sec, sIdx) => (
                                         <section

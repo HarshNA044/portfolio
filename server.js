@@ -1,5 +1,6 @@
 import express from 'express';
 import { fetchGitHubAchievements, sanitizeGitHubUsername } from './api/github/achievements.js';
+import { fetchGitHubReadmeServer } from './api/github/readme.js';
 import path from 'path';
 import fs from 'fs';
 import crypto from 'crypto';
@@ -927,6 +928,18 @@ app.all('/api/github/achievements', async (req, res) => {
     }
     const achievements = await fetchGitHubAchievements(cleanUser);
     res.json({ success: true, username: cleanUser, achievements });
+});
+app.all('/api/github/readme', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store, max-age=0');
+    if (req.method !== 'GET' && req.method !== 'POST') {
+        return res.status(405).json({ success: false, error: 'Method not allowed' });
+    }
+    const rawUrl = req.query?.url || req.query?.githubUrl || req.body?.url || req.body?.githubUrl || '';
+    const result = await fetchGitHubReadmeServer(rawUrl);
+    if (!result.success) {
+        return res.status(result.status || 404).json({ success: false, error: result.error });
+    }
+    res.json(result);
 });
 app.post('/api/resume/upload-and-parse', async (req, res) => {
     const { fileName, fileBase64, mimeType } = req.body || {};

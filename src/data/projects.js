@@ -547,6 +547,7 @@ export function convertCmsProjectToPost(item) {
             sections: Array.isArray(item.sections) && item.sections.length > 0
                 ? item.sections
                 : existing.sections,
+            readme: item.readme || '',
         };
     }
     const cmsDateCandidates = [item.date, item.endDate, item.startDate, item.displayDate]
@@ -595,6 +596,7 @@ export function convertCmsProjectToPost(item) {
         sections: Array.isArray(item.sections) && item.sections.length > 0
             ? item.sections
             : fallbackSections,
+        readme: item.readme || '',
     };
 }
 export function getAllProjectPosts(cmsProjects) {

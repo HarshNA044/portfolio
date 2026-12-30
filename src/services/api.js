@@ -1,6 +1,7 @@
 import { INITIAL_PORTFOLIO_DATA } from '../data/initialData';
 import { auth } from '../firebase';
 import { loadPortfolioFromFirestore, savePortfolioToFirestore, submitContactMessageToFirestore } from './firebaseStore';
+import { markdownToSections } from '../utils/readme';
 const LOCAL_STORAGE_KEY = 'portfolio_cms_data_cache';
 const AUTH_TOKEN_KEY = 'portfolio_admin_token';
 
@@ -132,7 +133,13 @@ async function fetchGitHubRepoDirect(url) {
             catch { }
         }
     }
-    const { summary, features, sections } = parseReadmeSections(readmeText);
+    const { summary, features, sections: fallbackParsed } = parseReadmeSections(readmeText);
+    const fullSections = markdownToSections(readmeText, {
+        owner,
+        repo,
+        branch: ghData.default_branch || 'main',
+    });
+    const sections = fullSections.length > 0 ? fullSections : fallbackParsed;
     const techSet = new Set();
     if (ghData.language)
         techSet.add(ghData.language);
@@ -164,6 +171,7 @@ async function fetchGitHubRepoDirect(url) {
             githubUrl: ghData.html_url || `https://github.com/${owner}/${repo}`,
             demoUrl: normalizeUrl(ghData.homepage),
             features,
+            readme: readmeText,
             status: 'Completed',
             featured: false,
             order: 1

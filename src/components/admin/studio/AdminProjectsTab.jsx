@@ -1,7 +1,10 @@
 import React, { useMemo, useState } from 'react';
 import { Plus, Trash2, ArrowUp, ArrowDown, Star, ExternalLink, Github, Loader2, ChevronDown, ChevronUp, Code2, AlignLeft, List as ListIcon, Image as ImageIcon, Heading2, X, ArrowLeft, Download, Eye, PenLine, Copy, FileText, } from 'lucide-react';
 import { api } from '../../../services/api';
+import { PROJECTS_DATA } from '../../../data/projects';
 import { getProjectSlug } from '../../../utils/projectSlug';
+import { fetchRepoReadmeWithStatus, getProjectRepoUrl, markdownToSections, parseGitHubRepoUrl, stripDuplicateLeadingH1 } from '../../../utils/readme';
+import { ReadmeContent } from '../../common/ReadmeContent';
 import { formatExactDate, getTodayIsoDate, resolveProjectDisplayDate, toIsoDateString } from '../../../utils/formatDate';
 import { SectionCard, Field, TextInput, TextArea, Select, Toggle, ImageUploader, TabHeader, PrimaryButton, SecondaryButton, } from './ui';
 const slugify = (val) => val
@@ -20,8 +23,94 @@ export const AdminProjectsTab = ({ data, onChange }) => {
     const [ghLoading, setGhLoading] = useState(false);
     const [ghError, setGhError] = useState(null);
     const [ghRepos, setGhRepos] = useState([]);
+    const [readmeSyncingId, setReadmeSyncingId] = useState(null);
+    const [syncingAllReadmes, setSyncingAllReadmes] = useState(false);
+    const [readmeStatusById, setReadmeStatusById] = useState({});
+    const [urlPromptId, setUrlPromptId] = useState(null);
+    const [urlPromptValue, setUrlPromptValue] = useState('');
     const cmsProjects = data.projects || [];
     const editingProject = useMemo(() => cmsProjects.find((p) => p.id === editingId) || null, [cmsProjects, editingId]);
+
+    const syncProjectReadme = async (project, overrideUrl = '') => {
+        if (!project)
+            return false;
+        const resolvedUrl = String(overrideUrl || getProjectRepoUrl(project, PROJECTS_DATA)).trim();
+        if (!resolvedUrl) {
+            setUrlPromptId(project.id);
+            setUrlPromptValue(project.githubUrl || '');
+            setReadmeStatusById((prev) => ({
+                ...prev,
+                [project.id]: { ok: false, message: 'Add a GitHub repo URL to sync its README.md.' },
+            }));
+            return false;
+        }
+        setReadmeSyncingId(project.id);
+        setReadmeStatusById((prev) => ({ ...prev, [project.id]: null }));
+        try {
+            const res = await fetchRepoReadmeWithStatus(resolvedUrl, { forceRefresh: true });
+            if (!res.ok || !res.content) {
+                setReadmeStatusById((prev) => ({
+                    ...prev,
+                    [project.id]: { ok: false, message: res.error || 'Could not fetch README.md.' },
+                }));
+                return false;
+            }
+            const meta = { owner: res.owner, repo: res.repo, branch: res.branch };
+            const converted = markdownToSections(res.content, meta);
+            const normalizedRepoUrl = /^https?:\/\//i.test(resolvedUrl)
+                ? resolvedUrl
+                : `https://github.com/${res.owner}/${res.repo}`;
+            const patch = {
+                githubUrl: normalizedRepoUrl,
+                readme: res.content,
+                detailedDescription: res.content.slice(0, 35000),
+                ...(converted.length > 0 ? { sections: converted } : {}),
+            };
+            updateProject(project.id, patch);
+            setUrlPromptId(null);
+            setUrlPromptValue('');
+            setReadmeStatusById((prev) => ({
+                ...prev,
+                [project.id]: {
+                    ok: true,
+                    message: `Synced ${res.owner}/${res.repo} (${res.branch}/${res.filename || 'README.md'}).`,
+                },
+            }));
+            return true;
+        }
+        catch (err) {
+            setReadmeStatusById((prev) => ({
+                ...prev,
+                [project.id]: { ok: false, message: err?.message || 'Failed to fetch README.md.' },
+            }));
+            return false;
+        }
+        finally {
+            setReadmeSyncingId(null);
+        }
+    };
+
+    const syncAllProjectReadmes = async () => {
+        if (syncingAllReadmes || cmsProjects.length === 0)
+            return;
+        setSyncingAllReadmes(true);
+        try {
+            for (const project of cmsProjects) {
+                const url = getProjectRepoUrl(project, PROJECTS_DATA);
+                if (!url) {
+                    setReadmeStatusById((prev) => ({
+                        ...prev,
+                        [project.id]: { ok: false, message: 'Skipped — no GitHub repo URL set.' },
+                    }));
+                    continue;
+                }
+                await syncProjectReadme(project, url);
+            }
+        }
+        finally {
+            setSyncingAllReadmes(false);
+        }
+    };
     const createNewProject = () => {
         const id = `proj-${Date.now()}`;
         const newItem = {
@@ -592,6 +681,13 @@ export const AdminProjectsTab = ({ data, onChange }) => {
                   <span>Preview</span>
                 </button>
               </div>
+              <SecondaryButton
+                disabled={readmeSyncingId === editingProject.id}
+                onClick={() => syncProjectReadme(editingProject)}
+              >
+                {readmeSyncingId === editingProject.id ? <Loader2 className="w-4 h-4 animate-spin"/> : <Download className="w-4 h-4"/>}
+                <span>{readmeSyncingId === editingProject.id ? 'Syncing...' : 'Sync README.md'}</span>
+              </SecondaryButton>
               {editorMode === 'write' && (
                 <PrimaryButton onClick={addSection}>
                   <Plus className="w-4 h-4"/>
@@ -601,6 +697,31 @@ export const AdminProjectsTab = ({ data, onChange }) => {
             </div>
           }
         >
+          {urlPromptId === editingProject.id && (
+            <div className="mb-4 p-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-[#141722] flex flex-col sm:flex-row gap-2">
+              <TextInput
+                mono
+                value={urlPromptValue}
+                onChange={(e) => setUrlPromptValue(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && syncProjectReadme(editingProject, urlPromptValue)}
+                placeholder="https://github.com/owner/repo"
+              />
+              <div className="flex gap-2 shrink-0">
+                <PrimaryButton
+                  disabled={readmeSyncingId === editingProject.id}
+                  onClick={() => syncProjectReadme(editingProject, urlPromptValue)}
+                >
+                  <span>Fetch README</span>
+                </PrimaryButton>
+                <SecondaryButton onClick={() => setUrlPromptId(null)}>Cancel</SecondaryButton>
+              </div>
+            </div>
+          )}
+          {readmeStatusById[editingProject.id]?.message && (
+            <p className={`mb-4 text-xs font-mono ${readmeStatusById[editingProject.id].ok ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}`}>
+              {readmeStatusById[editingProject.id].message}
+            </p>
+          )}
           {editorMode === 'preview' ? (
             <div className="max-w-[68ch] mx-auto py-2 space-y-6">
               <div className="space-y-2 pb-5 border-b border-zinc-200 dark:border-zinc-800">
@@ -617,7 +738,12 @@ export const AdminProjectsTab = ({ data, onChange }) => {
                 )}
               </div>
 
-              {sections.length === 0 ? (
+              {editingProject.readme && editingProject.readme.trim() ? (
+                <ReadmeContent
+                  markdown={stripDuplicateLeadingH1(editingProject.readme, editingProject.title)}
+                  repoMeta={parseGitHubRepoUrl(getProjectRepoUrl(editingProject, PROJECTS_DATA))}
+                />
+              ) : sections.length === 0 ? (
                 <p className="text-sm text-zinc-500 py-8 text-center">
                   No sections written yet. Switch back to Write to start drafting your post.
                 </p>
@@ -959,6 +1085,12 @@ export const AdminProjectsTab = ({ data, onChange }) => {
     // =========================================================================
     return (<div className="space-y-6">
       <TabHeader kicker="Selected Work" title="Projects & Case Studies" description="Edit cover images, Bento featured slots, links, screenshots, and full blog-style case studies." action={<>
+            {cmsProjects.length > 0 && (
+              <SecondaryButton onClick={syncAllProjectReadmes} disabled={syncingAllReadmes || readmeSyncingId !== null}>
+                {syncingAllReadmes ? <Loader2 className="w-4 h-4 animate-spin"/> : <FileText className="w-4 h-4"/>}
+                <span>{syncingAllReadmes ? 'Syncing All...' : 'Sync All READMEs'}</span>
+              </SecondaryButton>
+            )}
             <SecondaryButton onClick={() => setGhOpen(!ghOpen)}>
               <Github className="w-4 h-4"/>
               <span>Import GitHub</span>
@@ -1064,10 +1196,24 @@ export const AdminProjectsTab = ({ data, onChange }) => {
                   </p>
 
                   <div className="flex flex-wrap items-center justify-between gap-2 mt-4 pt-3 border-t border-zinc-200/70 dark:border-zinc-800/70">
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
                       <PrimaryButton onClick={() => setEditingId(project.id)} className="px-3 py-1.5 text-[12.5px]">
                         Edit Post
                       </PrimaryButton>
+                      <button
+                        type="button"
+                        disabled={readmeSyncingId === project.id || syncingAllReadmes}
+                        onClick={() => syncProjectReadme(project)}
+                        title="Fetch README.md from GitHub for this project"
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-[#141722] hover:border-blue-500/50 text-[12px] font-medium text-zinc-700 dark:text-zinc-300 hover:text-[#101218] dark:hover:text-white transition-colors cursor-pointer disabled:opacity-60 whitespace-nowrap"
+                      >
+                        {readmeSyncingId === project.id ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin"/>
+                        ) : (
+                          <Download className="w-3.5 h-3.5"/>
+                        )}
+                        <span>{readmeSyncingId === project.id ? 'Syncing...' : 'Sync README.md'}</span>
+                      </button>
                       <a href={`/#/projects/${slug}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-zinc-200 dark:border-zinc-800 text-[12.5px] text-zinc-600 dark:text-zinc-400 hover:text-[#101218] dark:hover:text-white transition-colors" title="Open live case study">
                         <ExternalLink className="w-3.5 h-3.5"/>
                       </a>
@@ -1085,6 +1231,39 @@ export const AdminProjectsTab = ({ data, onChange }) => {
                       </button>
                     </div>
                   </div>
+
+                  {urlPromptId === project.id && (
+                    <div className="mt-3 p-2.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-[#141722] space-y-2">
+                      <TextInput
+                        mono
+                        value={urlPromptValue}
+                        onChange={(e) => setUrlPromptValue(e.target.value)}
+                        onKeyDown={(e) => e.key === 'Enter' && syncProjectReadme(project, urlPromptValue)}
+                        placeholder="https://github.com/owner/repo"
+                      />
+                      <div className="flex items-center gap-2">
+                        <PrimaryButton
+                          disabled={readmeSyncingId === project.id}
+                          onClick={() => syncProjectReadme(project, urlPromptValue)}
+                          className="px-3 py-1 text-[12px]"
+                        >
+                          Fetch README
+                        </PrimaryButton>
+                        <SecondaryButton
+                          onClick={() => setUrlPromptId(null)}
+                          className="px-3 py-1 text-[12px]"
+                        >
+                          Cancel
+                        </SecondaryButton>
+                      </div>
+                    </div>
+                  )}
+
+                  {readmeStatusById[project.id]?.message && (
+                    <p className={`mt-2 text-[11.5px] font-mono leading-snug ${readmeStatusById[project.id].ok ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}`}>
+                      {readmeStatusById[project.id].message}
+                    </p>
+                  )}
                 </div>
               </div>);
             })}
