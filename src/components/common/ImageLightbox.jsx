@@ -32,9 +32,11 @@ export const ImageLightbox = ({ images, activeIndex, onClose, onChangeIndex, }) 
           {/* Top Bar */}
           <div onClick={(e) => e.stopPropagation()} className="w-full max-w-5xl flex items-center justify-between gap-4 pb-4 text-zinc-200">
             <span className="font-mono text-xs text-zinc-400 tabular-nums">
-              {hasMultiple ? `${activeIndex + 1} / ${images.length}` : 'Screenshot'}
+              {hasMultiple
+                ? (current.label ? `${current.label} · ${activeIndex + 1} / ${images.length}` : `${activeIndex + 1} / ${images.length}`)
+                : (current.label || 'Screenshot')}
             </span>
-            <button type="button" onClick={onClose} aria-label="Close enlarged screenshot" className="inline-flex items-center justify-center w-10 h-10 rounded-xl border border-zinc-700 bg-[#101219] hover:bg-zinc-800 text-zinc-100 transition-colors">
+            <button type="button" onClick={onClose} aria-label="Close enlarged image" className="inline-flex items-center justify-center w-10 h-10 rounded-xl border border-zinc-700 bg-[#101219] hover:bg-zinc-800 text-zinc-100 transition-colors">
               <X className="w-5 h-5"/>
             </button>
           </div>

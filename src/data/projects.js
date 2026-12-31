@@ -541,9 +541,19 @@ export function convertCmsProjectToPost(item) {
             githubUrl: item.githubUrl !== undefined ? item.githubUrl : existing.githubUrl,
             technologies: item.technologies?.length ? item.technologies : existing.technologies,
             role: item.role || item.teamInfo || existing.role,
-            screenshots: Array.isArray(item.screenshots) && item.screenshots.length > 0
-                ? item.screenshots
-                : existing.screenshots,
+            screenshots: (() => {
+                if (Array.isArray(item.screenshots)) {
+                    return item.screenshots.filter((s) => s && String(s.src || '').trim());
+                }
+                const coverSrc = String(item.thumbnailUrl || '').trim();
+                return (Array.isArray(item.images) ? item.images : [])
+                    .map((i) => String(i || '').trim())
+                    .filter((src) => src && src !== coverSrc)
+                    .map((src, idx) => ({
+                    src,
+                    alt: `${item.title || existing.title} screenshot ${idx + 1}`,
+                }));
+            })(),
             sections: Array.isArray(item.sections) && item.sections.length > 0
                 ? item.sections
                 : existing.sections,
@@ -587,12 +597,19 @@ export function convertCmsProjectToPost(item) {
         role: item.role || item.teamInfo || item.category || 'Developer',
         liveDemoUrl: item.demoUrl,
         githubUrl: item.githubUrl,
-        screenshots: Array.isArray(item.screenshots) && item.screenshots.length > 0
-            ? item.screenshots
-            : uniqueGallery.map((src, idx) => ({
+        screenshots: (() => {
+            if (Array.isArray(item.screenshots)) {
+                return item.screenshots.filter((s) => s && String(s.src || '').trim());
+            }
+            const coverSrc = String(item.thumbnailUrl || '').trim();
+            return (Array.isArray(item.images) ? item.images : [])
+                .map((i) => String(i || '').trim())
+                .filter((src) => src && src !== coverSrc)
+                .map((src, idx) => ({
                 src,
                 alt: `${item.title} screenshot ${idx + 1}`,
-            })),
+            }));
+        })(),
         sections: Array.isArray(item.sections) && item.sections.length > 0
             ? item.sections
             : fallbackSections,

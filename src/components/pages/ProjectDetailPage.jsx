@@ -163,13 +163,13 @@ export const ProjectDetailPage = ({ allProjects = [], isLoading = false }) => {
         if (!project)
             return [];
         const list = [];
-        const addIfMissing = (src, alt, caption) => {
+        const addIfMissing = (src, alt, caption, label) => {
             if (src && !list.some((s) => s.src === src)) {
-                list.push({ src, alt, caption });
+                list.push({ src, alt, caption, label });
             }
         };
         if (project.coverImage) {
-            addIfMissing(project.coverImage, project.coverAlt || `${project.title} cover image`);
+            addIfMissing(project.coverImage, project.coverAlt || `${project.title} cover image`, undefined, 'Cover Image');
         }
         if (hasReadme) {
             extractReadmeContentImages(readmeState.content, readmeState.meta).forEach((img) => {
